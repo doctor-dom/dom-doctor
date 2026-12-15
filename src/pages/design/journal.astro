@@ -1,0 +1,50 @@
+---
+export const prerender = true;
+
+import DesignLayout from "../../layouts/DesignLayout.astro";
+import { getCollection } from "astro:content";
+
+const notes = (await getCollection("notes", ({ data }) => !data.draft)).sort(
+	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+const opened = "2 Dec 2026";
+---
+
+<DesignLayout title="Journal · design" current="journal">
+	<span class="design-gutter-date">{opened}</span>
+	<p class="design-label">Journal</p>
+	<p class="design-meta">Dated build logs when a formal review would be too heavy.</p>
+
+	<div class="design-subscribe">
+		<p class="design-label">Subscribe</p>
+		<label class="design-meta" for="design-sub-email">Email</label>
+		<input id="design-sub-email" type="email" name="email" placeholder="you@lab.edu" autocomplete="email" />
+		<button type="button" class="subscribe-action">Request confirmation</button>
+		<p>
+			Double opt-in. One note when new entries ship.
+			<span class="sidenote" data-sidenote="journal-sub" data-ink="blue">
+				<sup class="sidenote-mark" aria-hidden="true">^</sup>
+				<span class="sidenote-body ink-blue">one note per entry. no digest, no thread.</span>
+			</span>
+		</p>
+	</div>
+
+	{
+		notes.map((note, index) => {
+			const d = note.data.date;
+			const gutter =
+				index === 0 ? opened : `${d.toLocaleString("en-GB", { day: "numeric", month: "short" })}`;
+			return (
+				<div class="design-journal-block">
+					<span class:list={["design-gutter-date", index > 0 && "is-muted"]} style={index === 0 ? "top: 0" : undefined}>
+						{gutter}
+					</span>
+					<p class="design-journal-title">
+						<a href="/design/entry">{note.data.title}</a>
+					</p>
+					<p>{note.data.summary}</p>
+				</div>
+			);
+		})
+	}
+</DesignLayout>

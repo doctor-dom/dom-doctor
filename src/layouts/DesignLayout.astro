@@ -1,0 +1,57 @@
+---
+import "../styles/proposals.css";
+
+interface Props {
+	title: string;
+	description?: string;
+	current?: "journal" | "projects" | "reviews" | "about" | "bench";
+}
+
+const { title, description = "Design mockups for dom.doctor" } = Astro.props;
+const nav = [
+	{ href: "/design/journal", label: "journal", key: "journal" as const },
+	{ href: "/design/project", label: "projects", key: "projects" as const },
+	{ href: "/design/entry", label: "reviews", key: "reviews" as const },
+	{ href: "/design/bench", label: "about", key: "about" as const },
+];
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width" />
+		<meta name="robots" content="noindex" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+	</head>
+	<body>
+		<div class="design-desk">
+			<div class="design-desk-head">
+				<div class="design-site-title"><a href="/design/bench">dom.doctor</a></div>
+				<nav class="design-desk-nav" aria-label="Design mock navigation">
+					{
+						nav.map((item) => (
+							<a href={item.href} aria-current={Astro.props.current === item.key ? "page" : undefined}>
+								{item.label}
+							</a>
+						))
+					}
+				</nav>
+			</div>
+			<div class="design-sheet-wrap">
+				<main class="design-sheet notebook-page">
+					<slot />
+					<footer class="design-sheet-foot">
+						<a href="/design/journal">contact</a>
+						<a href="/design">colophon</a>
+					</footer>
+				</main>
+			</div>
+		</div>
+		<script>
+			import "../scripts/design-sidenotes";
+		</script>
+	</body>
+</html>

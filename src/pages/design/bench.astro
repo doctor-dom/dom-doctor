@@ -1,0 +1,92 @@
+---
+export const prerender = true;
+
+import DesignLayout from "../../layouts/DesignLayout.astro";
+import { getCollection } from "astro:content";
+import { getProfile, profileLinks } from "../../lib/profile";
+
+const profile = await getProfile();
+const links = profileLinks(profile.data);
+const projects = (await getCollection("projects", ({ data }) => !data.draft)).sort(
+	(a, b) => b.data.updated.valueOf() - a.data.updated.valueOf(),
+);
+const notes = (await getCollection("notes", ({ data }) => !data.draft)).sort(
+	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
+);
+const latestNote = notes[0];
+const pageTitle = profile.data.name ? `${profile.data.name} · design` : "Bench · design";
+---
+
+<DesignLayout title={pageTitle} current="about">
+	<h1>
+		{profile.data.name}
+		<span class="sidenote" data-sidenote="bench-nickname" data-ink="blue">
+			<sup class="sidenote-mark" aria-hidden="true">^</sup>
+			<span class="sidenote-body ink-blue">phil-in-jerry</span>
+		</span>
+	</h1>
+	<p class="design-meta">{profile.data.role}</p>
+	<p>{profile.data.shortBio}</p>
+	<p>
+		basic science diabetes research focused on beta-cell mitochondria |
+		<del>clinical vibecoding</del>
+		<span class="handwritten">the tools I run</span>
+		<span class="sidenote" data-sidenote="bench-focus" data-ink="red">
+			<sup class="sidenote-mark" aria-hidden="true">^</sup>
+			<span class="sidenote-body ink-red">say this more plainly. corrected Dec 2026.</span>
+		</span>
+	</p>
+
+	{
+		links.length ? (
+			<p>
+				{links.map((link, i) => (
+					<>
+						{i > 0 ? " · " : ""}
+						<a href={link.href}>{link.label}</a>
+					</>
+				))}
+			</p>
+		) : null
+	}
+
+	<p class="design-label">Now · interval note · December 2026</p>
+	<p>Bench layout mock: project status plus latest journal lines on one sheet.</p>
+
+	<p class="design-label">Bench</p>
+	<div class="design-catalog" role="table" aria-label="Projects">
+		<div class="design-catalog-head" role="columnheader">project</div>
+		<div class="design-catalog-head" role="columnheader">status</div>
+		<div class="design-catalog-head" role="columnheader">updated</div>
+		{
+			projects.map((project) => (
+				<>
+					<div role="cell">
+						<a href={`/design/project`}>{project.data.title}</a>
+					</div>
+					<div role="cell">
+						{project.data.status} · {project.data.audience}
+					</div>
+					<div role="cell">{project.data.updated.toISOString().slice(0, 10)}</div>
+				</>
+			))
+		}
+	</div>
+
+	<p class="design-label">Journal</p>
+	{
+		latestNote ? (
+			<div class="design-journal-block">
+				<span class="design-gutter-date" style="top: 0">20 Nov</span>
+				<p class="design-journal-title">
+					<a href="/design/entry">{latestNote.data.title}</a>
+					<span class="sidenote" data-sidenote="bench-journal" data-ink="blue">
+						<sup class="sidenote-mark" aria-hidden="true">^</sup>
+						<span class="sidenote-body ink-blue">replace this when the log is real</span>
+					</span>
+				</p>
+				<p>{latestNote.data.summary}</p>
+			</div>
+		) : null
+	}
+</DesignLayout>

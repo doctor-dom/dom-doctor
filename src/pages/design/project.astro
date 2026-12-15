@@ -1,0 +1,43 @@
+---
+export const prerender = true;
+
+import DesignLayout from "../../layouts/DesignLayout.astro";
+import { getCollection } from "astro:content";
+
+const projects = await getCollection("projects", ({ data }) => !data.draft);
+const project = projects.find((p) => p.id === "example-repo") ?? projects[0];
+---
+
+<DesignLayout title={`${project.data.title} · design`} current="projects">
+	<h1>{project.data.title}</h1>
+	<p class="design-meta">
+		{project.data.status} · {project.data.audience} · {project.data.role} · updated{" "}
+		{project.data.updated.toISOString().slice(8, 10)}{" "}
+		{project.data.updated.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })}{" "}
+		{project.data.updated.getUTCFullYear()}
+	</p>
+	<p>{project.data.summary}</p>
+
+	<p>
+		This page is an example<span class="sidenote" data-sidenote="proj-example" data-ink="red">
+			<sup class="sidenote-mark" aria-hidden="true">^</sup>
+			<span class="sidenote-body ink-red">scaffold, not a paper. Nov 2026.</span>
+		</span>, not a live product.
+	</p>
+
+	<p>
+		The catalog keeps canonical code on GitHub. <del>An old one-line pitch.</del>
+		<span class="handwritten">A project page can ship before a tool has its own subdomain.</span>
+	</p>
+	<p class="margin-paragraph">
+		<span class="sidenote-body is-loose ink-blue">canonical code stays on GitHub</span>
+	</p>
+
+	<p>
+		When a repository graduates to its own Worker, add <code>live</code>
+		<span class="sidenote" data-sidenote="proj-live" data-ink="blue">
+			<sup class="sidenote-mark" aria-hidden="true">^</sup>
+			<span class="sidenote-body ink-blue">check live URL when deployed</span>
+		</span> in front matter and leave this narrative here.
+	</p>
+</DesignLayout>

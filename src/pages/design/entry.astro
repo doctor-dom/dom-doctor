@@ -1,0 +1,53 @@
+---
+export const prerender = true;
+
+import DesignLayout from "../../layouts/DesignLayout.astro";
+import { getCollection, render } from "astro:content";
+
+const entries = await getCollection("notes", ({ data }) => !data.draft);
+const entry = entries.find((e) => e.id === "example-journal-entry") ?? entries[0];
+const projectEntries = await getCollection("projects", ({ data }) => !data.draft);
+const project = projectEntries.find((p) => p.id === "example-repo") ?? projectEntries[0];
+const { Content } = await render(entry);
+const dateLine = entry.data.date.toISOString().slice(0, 10);
+---
+
+<DesignLayout title={`${entry.data.title} · design`} current="reviews">
+	<p class="design-label">Journal</p>
+	<h1>{entry.data.title}</h1>
+	<p class="design-meta">
+		{dateLine} · {entry.data.status} · {entry.data.setting}
+	</p>
+	<p>{entry.data.summary}</p>
+
+	<div class="design-notebook-prose">
+		<Content />
+	</div>
+
+	<div class="design-catalog" role="table" aria-label="Projects preview">
+		<div class="design-catalog-head" role="columnheader">project</div>
+		<div class="design-catalog-head" role="columnheader">status</div>
+		<div class="design-catalog-head" role="columnheader">updated</div>
+		<div role="cell">
+			<a href="/design/project">{project.data.title}</a>
+		</div>
+		<div role="cell">{project.data.status}</div>
+		<div role="cell">{project.data.updated.toISOString().slice(0, 10)}</div>
+		<div role="cell" style="grid-column: 1 / -1">
+			{project.data.summary}
+		</div>
+		<div role="cell" style="grid-column: 1 / -1">
+			Status labels stay words: personal, research, or operational.
+		</div>
+	</div>
+</DesignLayout>
+
+<style>
+	.design-notebook-prose :global(p) {
+		margin: 0 0 var(--line);
+		line-height: var(--line);
+	}
+	.design-notebook-prose :global(strong) {
+		font-weight: 700;
+	}
+</style>
