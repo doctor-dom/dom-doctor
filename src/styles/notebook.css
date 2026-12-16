@@ -147,7 +147,7 @@ a {
 
 .handwritten {
 	font-family: "Caveat", "Segoe Script", cursive;
-	color: var(--ink-blue);
+	color: var(--pen, var(--ink-blue));
 	font-size: 1.15em;
 	font-weight: 700;
 }
@@ -160,7 +160,7 @@ a {
 	font-family: "Caveat", "Segoe Script", cursive;
 	font-size: 0.95em;
 	font-weight: 700;
-	color: var(--ink-blue);
+	color: var(--pen, var(--ink-blue));
 	line-height: 1;
 	margin: 0 0.12em 0 0.04em;
 	position: relative;
@@ -172,7 +172,7 @@ a {
 	width: calc(var(--margin) - 1.5rem);
 	max-width: calc(var(--margin) - 1.5rem);
 	font-family: "Caveat", "Segoe Script", cursive;
-	color: var(--ink-blue);
+	color: var(--pen, var(--ink-blue));
 	font-size: 1.2rem;
 	line-height: 1.28;
 	font-weight: 700;
@@ -239,7 +239,7 @@ a {
 
 .notebook-page del,
 .notebook-page s {
-	color: var(--ink-blue);
+	color: var(--pen, var(--ink-blue));
 	text-decoration: line-through;
 	text-decoration-thickness: 1.5px;
 }

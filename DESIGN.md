@@ -21,7 +21,7 @@ This site is not a clone. Keep physician-scientist content and the dual-gutter /
 - Body: Literata, black ink (`--ink`), warm off-white paper (`--paper`, `#faf8f4`).
 - Tan ruling only in the writing column, spaced to the body line-height so black text sits on the lines. Gutters on both sides stay unlined (no vertical barrier) for arrows and handwritten notes.
 - Side gutters (`--margin`, 9.75rem on desktop, 8rem under 1100px): Caveat notes, wrapping as phrases rather than one word per line. Each note sits in the **closer** margin to its caret.
-- Handwritten insertions in the body: Caveat in `--ink-blue`.
+- Handwritten insertions and margin notes: Caveat; color from `--pen` (legend or `#rrggbb` on the mark).
 
 ## Markdown conventions
 
@@ -29,11 +29,14 @@ Implemented in `src/lib/remark-notebook.ts` (parse) and `src/scripts/sidenotes.t
 
 | Authoring | Rendering |
 | --- | --- |
-| `~~removed idea~~` | Blue strikethrough; original words stay visible |
-| `++added idea++` | Caveat “ink” insertion in the line |
+| `~~removed idea~~` | Strikethrough in the legend `default` pen; original words stay visible |
+| `~~red removed idea~~` / `~~#c2512a removed~~` | Strike in the named or hex pen |
+| `++added idea++` | Caveat insertion in the line (`default` pen unless a pen token is given) |
 | `^((check live URL when deployed))` | Caret in the body; note in the closer gutter; arrow from the caret into that gutter (does not cross the sentence) |
-| `^((#id))` plus a later `Margin[id]: note` | Same as above when the note is too long to keep inline |
-| Paragraph `Margin: note` with no caret | Gutter note with no arrow (legacy) |
+| `^((#id))` plus a later `Margin[id]: note` | Same as above when the note is too long to keep inline; put pen color on the `Margin` line |
+| Paragraph `Margin: note` with no caret | Gutter note with no arrow |
+
+Pen names and hex values live in [`src/content/legend.md`](src/content/legend.md). Regenerate the full before/after reference: `npm run generate:syntax` → [`docs/notebook-syntax.html`](docs/notebook-syntax.html). Syntax issues that are auto-corrected are appended to `logs/notebook-syntax.log` during build.
 
 ### Margin notes (workflow)
 

@@ -63,9 +63,24 @@ function chooseSide(markMid: number, innerLeft: number, innerRight: number): Sid
 	return markMid - innerLeft <= innerRight - markMid ? "left" : "right";
 }
 
-function drawDefs(svg: SVGSVGElement) {
+function penHex(el: HTMLElement, fallback = "#1f4fd1"): string {
+	const fromBody = el.style.getPropertyValue("--pen").trim();
+	if (fromBody) return fromBody;
+	const sidenote = el.closest<HTMLElement>(".sidenote");
+	const fromSidenote = sidenote?.dataset.pen?.trim();
+	if (fromSidenote) return fromSidenote;
+	return fallback;
+}
+
+function markerId(hex: string): string {
+	return `sidenote-arrowhead-${hex.replace("#", "").toLowerCase()}`;
+}
+
+function ensureArrowMarker(defs: SVGDefsElement, hex: string) {
+	const id = markerId(hex);
+	if (defs.querySelector(`#${id}`)) return id;
 	const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
-	marker.setAttribute("id", "sidenote-arrowhead");
+	marker.setAttribute("id", id);
 	marker.setAttribute("markerWidth", "7");
 	marker.setAttribute("markerHeight", "7");
 	marker.setAttribute("refX", "6");
@@ -73,11 +88,10 @@ function drawDefs(svg: SVGSVGElement) {
 	marker.setAttribute("orient", "auto");
 	const head = document.createElementNS("http://www.w3.org/2000/svg", "path");
 	head.setAttribute("d", "M0 0 L7 3.5 L0 7 Z");
-	head.setAttribute("fill", "currentColor");
+	head.setAttribute("fill", hex);
 	marker.append(head);
-	const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
 	defs.append(marker);
-	svg.append(defs);
+	return id;
 }
 
 function layoutPage(page: HTMLElement) {
@@ -92,7 +106,8 @@ function layoutPage(page: HTMLElement) {
 	svg.setAttribute("width", String(page.offsetWidth));
 	svg.setAttribute("height", String(page.offsetHeight));
 	svg.setAttribute("viewBox", `0 0 ${page.offsetWidth} ${page.offsetHeight}`);
-	drawDefs(svg);
+	const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+	svg.append(defs);
 
 	const lastBottom: Record<Side, number> = { left: 0, right: 0 };
 	const notes = [...gutter.querySelectorAll<HTMLElement>(".sidenote-body")].filter(
@@ -138,17 +153,19 @@ function layoutPage(page: HTMLElement) {
 		const dir = side === "left" ? -1 : 1;
 		const bend = x1 + dir * 8;
 
+		const hex = penHex(note);
+		const headId = ensureArrowMarker(defs, hex);
 		const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
 		path.setAttribute(
 			"d",
 			`M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${yGap.toFixed(1)}, ${bend.toFixed(1)} ${yGap.toFixed(1)}, ${edgeX.toFixed(1)} ${yGap.toFixed(1)} Q ${((edgeX + x2) / 2).toFixed(1)} ${((yGap + y2) / 2).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`,
 		);
 		path.setAttribute("fill", "none");
-		path.setAttribute("stroke", "currentColor");
+		path.setAttribute("stroke", hex);
 		path.setAttribute("stroke-width", "1.4");
 		path.setAttribute("stroke-linecap", "round");
 		path.setAttribute("stroke-linejoin", "round");
-		path.setAttribute("marker-end", "url(#sidenote-arrowhead)");
+		path.setAttribute("marker-end", `url(#${headId})`);
 		svg.append(path);
 	}
 }

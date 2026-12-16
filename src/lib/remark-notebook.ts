@@ -1,50 +1,137 @@
-import type { Html, Paragraph, PhrasingContent, Root, RootContent } from "mdast";
+import type { Delete, Html, Paragraph, PhrasingContent, Root, RootContent } from "mdast";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
+import { VFile } from "vfile";
+import {
+	loadPenLegend,
+	parsePenPrefix,
+	penStyle,
+	type PenLegend,
+} from "./notebook-legend.ts";
+import { logNotebookSyntax } from "./notebook-log.ts";
 
 /** `++ink++`, `^((note))`, `^((#id))`. Avoid `[]`/`{}` so Markdown/Astro do not eat the marker. */
 const INLINE = /\+\+([^+]+)\+\+|\^\(\(#([A-Za-z][\w-]*)\)\)|\^\(\(([\s\S]+?)\)\)/g;
+const HEX_ID_RE = /^[0-9a-fA-F]{6}$/;
 
-export const remarkNotebook: Plugin<[], Root> = () => (tree) => {
+type Ctx = {
+	legend: PenLegend;
+	file: string;
+	filledSidenoteIds: Set<string>;
+};
+
+function filePath(file?: VFile) {
+	if (!file?.path) return "(unknown)";
+	const cwd = process.cwd().replace(/\\/g, "/");
+	const norm = file.path.replace(/\\/g, "/");
+	return norm.startsWith(cwd) ? norm.slice(cwd.length + 1) : norm;
+}
+
+export const remarkNotebook: Plugin<[], Root> = () => (tree, file) => {
+	const legend = loadPenLegend();
+	const ctx: Ctx = {
+		legend,
+		file: filePath(file),
+		filledSidenoteIds: new Set(),
+	};
 	let autoId = 0;
 
 	visit(tree, (node) => {
 		if (!("children" in node) || !Array.isArray(node.children)) return;
-		if (node.type === "paragraph" || node.type === "heading" || node.type === "emphasis" || node.type === "strong") {
-			node.children = rewritePhrasing(node.children as PhrasingContent[], () => {
+		if (
+			node.type === "paragraph" ||
+			node.type === "heading" ||
+			node.type === "emphasis" ||
+			node.type === "strong"
+		) {
+			node.children = rewritePhrasing(node.children as PhrasingContent[], ctx, () => {
 				autoId += 1;
 				return `sn-${autoId}`;
 			});
 		}
 	});
 
+	visit(tree, "delete", (node: Delete, index, parent) => {
+		if (!parent || index === undefined) return;
+		const raw = phrasingToText(node.children as PhrasingContent[]);
+		const snippet = `~~${raw}~~`;
+		const { text, hex } = parsePenPrefix(raw, legend, ctx.file, snippet);
+		if (!text.trim()) {
+			logNotebookSyntax(ctx.file, snippet, "strike had no text", "omitted");
+			parent.children.splice(index, 1);
+			return;
+		}
+		parent.children[index] = {
+			type: "html",
+			value: `<del${penStyle(hex)}>${escapeHtml(text)}</del>`,
+		};
+	});
+
 	visit(tree, "paragraph", (node, index, parent) => {
 		if (!parent || index === undefined) return;
-		const parsed = parseMarginParagraph(node);
+		const parsed = parseMarginParagraph(node, ctx);
 		if (!parsed) return;
 
 		if (parsed.id) {
-			if (fillSidenote(tree, parsed.id, parsed.note)) {
-				parent.children.splice(index, 1);
+			if (ctx.filledSidenoteIds.has(parsed.id)) {
+				logNotebookSyntax(
+					ctx.file,
+					`Margin[${parsed.id}]:`,
+					"duplicate margin id",
+					"shown as hanging note",
+				);
+				parent.children[index] = looseMarginHtml(parsed.note, parsed.hex);
+				return;
 			}
+			if (fillSidenote(tree, parsed.id, parsed.note, parsed.hex)) {
+				ctx.filledSidenoteIds.add(parsed.id);
+				parent.children.splice(index, 1);
+				return;
+			}
+			logNotebookSyntax(
+				ctx.file,
+				`Margin[${parsed.id}]:`,
+				"no caret for id",
+				"hanging note, no arrow",
+			);
+			parent.children[index] = looseMarginHtml(parsed.note, parsed.hex);
 			return;
 		}
 
-		const attached = fillNearestPending(parent.children, index, parsed.note);
+		const attached = fillNearestPending(parent.children, index, parsed.note, parsed.hex);
 		if (attached) {
 			parent.children.splice(index, 1);
 			return;
 		}
 
-		parent.children[index] = {
-			type: "html",
-			value: `<p class="margin-paragraph"><span class="sidenote-body is-loose">${escapeHtml(parsed.note)}</span></p>`,
-		};
+		parent.children[index] = looseMarginHtml(parsed.note, parsed.hex);
+	});
+
+	visit(tree, "html", (node: Html) => {
+		if (!node.value.includes("data-sidenote-pending")) return;
+		const idMatch = /data-sidenote="([^"]+)"/.exec(node.value);
+		const id = idMatch?.[1] ?? "";
+		if (id && HEX_ID_RE.test(id)) {
+			logNotebookSyntax(
+				ctx.file,
+				`^((#${id}))`,
+				"id looks like a color and has no note",
+				`caret kept in ${ctx.legend.defaultHex}, no arrow`,
+			);
+		} else {
+			logNotebookSyntax(
+				ctx.file,
+				id ? `^((#${id}))` : "^((#id))",
+				"no margin line for id",
+				"caret kept, no arrow",
+			);
+		}
 	});
 };
 
 function rewritePhrasing(
 	children: PhrasingContent[],
+	ctx: Ctx,
 	nextId: () => string,
 ): PhrasingContent[] {
 	const out: PhrasingContent[] = [];
@@ -58,20 +145,26 @@ function rewritePhrasing(
 			if (cur.value.length > 1) {
 				out.push({ type: "text", value: cur.value.slice(0, -1) });
 			}
-			out.push({ type: "html", value: sidenoteHtml(nextId(), note) });
+			const { text, hex } = parsePenPrefix(note, ctx.legend, ctx.file, `^(${note})`);
+			if (!text.trim()) {
+				logNotebookSyntax(ctx.file, "^((…))", "sidenote had no text", "omitted");
+				i += 1;
+				continue;
+			}
+			out.push({ type: "html", value: sidenoteHtml(nextId(), text, hex) });
 			i += 1;
 			continue;
 		}
 
 		if (cur.type === "text") {
-			out.push(...splitText(cur.value, nextId));
+			out.push(...splitText(cur.value, ctx, nextId));
 			continue;
 		}
 
 		if ("children" in cur && Array.isArray(cur.children)) {
 			out.push({
 				...cur,
-				children: rewritePhrasing(cur.children as PhrasingContent[], nextId),
+				children: rewritePhrasing(cur.children as PhrasingContent[], ctx, nextId),
 			} as PhrasingContent);
 			continue;
 		}
@@ -82,7 +175,7 @@ function rewritePhrasing(
 	return out;
 }
 
-function splitText(value: string, nextId: () => string): PhrasingContent[] {
+function splitText(value: string, ctx: Ctx, nextId: () => string): PhrasingContent[] {
 	if (!/\+\+|\^\(\(/.test(value)) {
 		return [{ type: "text", value }];
 	}
@@ -97,14 +190,48 @@ function splitText(value: string, nextId: () => string): PhrasingContent[] {
 		}
 
 		if (match[1] !== undefined) {
+			const snippet = `++${match[1]}++`;
+			const inner = match[1].trimStart();
+			if (/^#[0-9a-fA-F]/.test(inner) && !/^#[0-9a-fA-F]{6}\s/.test(inner)) {
+				logNotebookSyntax(
+					ctx.file,
+					snippet,
+					"no space after hex",
+					`left as typed text in ${ctx.legend.defaultHex}`,
+				);
+				children.push({
+					type: "html",
+					value: `<span class="handwritten"${penStyle(ctx.legend.defaultHex)}>${escapeHtml(match[1])}</span>`,
+				});
+			} else {
+				const { text, hex } = parsePenPrefix(match[1], ctx.legend, ctx.file, snippet);
+				if (!text.trim()) {
+					logNotebookSyntax(ctx.file, snippet, "handwritten mark had no text", "omitted");
+				} else {
+					children.push({
+						type: "html",
+						value: `<span class="handwritten"${penStyle(hex)}>${escapeHtml(text)}</span>`,
+					});
+				}
+			}
+		} else if (match[2] !== undefined) {
 			children.push({
 				type: "html",
-				value: `<span class="handwritten">${escapeHtml(match[1])}</span>`,
+				value: sidenoteHtml(match[2], "", ctx.legend.defaultHex, true),
 			});
-		} else if (match[2] !== undefined) {
-			children.push({ type: "html", value: sidenoteHtml(match[2], "", true) });
 		} else if (match[3] !== undefined) {
-			children.push({ type: "html", value: sidenoteHtml(nextId(), match[3].trim()) });
+			const snippet = `^(( ${match[3]} ))`;
+			const { text, hex } = parsePenPrefix(
+				match[3].trim(),
+				ctx.legend,
+				ctx.file,
+				snippet,
+			);
+			if (!text.trim()) {
+				logNotebookSyntax(ctx.file, "^((…))", "sidenote had no text", "omitted");
+			} else {
+				children.push({ type: "html", value: sidenoteHtml(nextId(), text, hex) });
+			}
 		}
 
 		last = match.index + match[0].length;
@@ -127,18 +254,37 @@ function expressionValue(node: PhrasingContent): string {
 	return "";
 }
 
-function sidenoteHtml(id: string, note: string, pending = false): string {
+function sidenoteHtml(id: string, note: string, hex: string, pending = false): string {
 	const pendingAttr = pending && !note ? ' data-sidenote-pending="true"' : "";
-	return `<span class="sidenote"${pendingAttr} data-sidenote="${escapeAttr(id)}"><sup class="sidenote-mark" aria-hidden="true">^</sup><span class="sidenote-body">${escapeHtml(note)}</span></span>`;
+	const penAttr = ` data-pen="${escapeAttr(hex)}"`;
+	return `<span class="sidenote"${pendingAttr}${penAttr} data-sidenote="${escapeAttr(id)}"><sup class="sidenote-mark"${penStyle(hex)} aria-hidden="true">^</sup><span class="sidenote-body"${penStyle(hex)}>${escapeHtml(note)}</span></span>`;
 }
 
-function parseMarginParagraph(node: Paragraph): { id?: string; note: string } | null {
+function looseMarginHtml(note: string, hex: string): Html {
+	return {
+		type: "html",
+		value: `<p class="margin-paragraph"><span class="sidenote-body is-loose"${penStyle(hex)}>${escapeHtml(note)}</span></p>`,
+	};
+}
+
+function parseMarginParagraph(
+	node: Paragraph,
+	ctx: Ctx,
+): { id?: string; note: string; hex: string } | null {
 	const raw = phrasingToText(node.children).trim();
 	const labeled = /^Margin\[([^\]]+)\]:\s*(.*)$/s.exec(raw);
-	if (labeled) return { id: labeled[1].trim(), note: labeled[2].trim() };
 	const plain = /^Margin:\s*(.*)$/s.exec(raw);
-	if (plain) return { note: plain[1].trim() };
-	return null;
+	const body = labeled ? labeled[2].trim() : plain ? plain[1].trim() : "";
+	if (!labeled && !plain) return null;
+	const snippet = labeled
+		? `Margin[${labeled[1]}]: ${body}`
+		: `Margin: ${body}`;
+	const { text, hex } = parsePenPrefix(body, ctx.legend, ctx.file, snippet);
+	return {
+		id: labeled?.[1].trim(),
+		note: text,
+		hex,
+	};
 }
 
 function phrasingToText(children: PhrasingContent[]): string {
@@ -155,28 +301,33 @@ function phrasingToText(children: PhrasingContent[]): string {
 		.join("");
 }
 
-function fillSidenote(tree: Root, id: string, note: string): boolean {
+function fillSidenote(tree: Root, id: string, note: string, hex: string): boolean {
 	let found = false;
 	visit(tree, "html", (node: Html) => {
 		if (found) return;
 		if (!node.value.includes(`data-sidenote="${escapeAttr(id)}"`)) return;
-		node.value = injectNote(node.value, note);
+		node.value = injectNote(node.value, note, hex);
 		found = true;
 	});
 	return found;
 }
 
-function fillNearestPending(siblings: RootContent[], beforeIndex: number, note: string): boolean {
+function fillNearestPending(
+	siblings: RootContent[],
+	beforeIndex: number,
+	note: string,
+	hex: string,
+): boolean {
 	for (let i = beforeIndex - 1; i >= 0; i -= 1) {
 		const sib = siblings[i];
 		if (sib.type === "html" && sib.value.includes("data-sidenote-pending")) {
-			sib.value = injectNote(sib.value, note);
+			sib.value = injectNote(sib.value, note, hex);
 			return true;
 		}
 		if (sib.type === "paragraph") {
 			const html = findPendingHtml(sib.children);
 			if (html) {
-				html.value = injectNote(html.value, note);
+				html.value = injectNote(html.value, note, hex);
 				return true;
 			}
 		}
@@ -192,13 +343,20 @@ function findPendingHtml(children: PhrasingContent[]): Html | undefined {
 	return undefined;
 }
 
-function injectNote(html: string, note: string): string {
-	return html
-		.replace(' data-sidenote-pending="true"', "")
-		.replace(
-			/<span class="sidenote-body">[\s\S]*?<\/span><\/span>$/,
-			`<span class="sidenote-body">${escapeHtml(note)}</span></span>`,
-		);
+function injectNote(html: string, note: string, hex: string): string {
+	const penAttr = ` data-pen="${escapeAttr(hex)}"`;
+	let out = html.replace(' data-sidenote-pending="true"', "");
+	if (!out.includes("data-pen=")) {
+		out = out.replace('<span class="sidenote"', `<span class="sidenote"${penAttr}`);
+	}
+	out = out.replace(
+		/<sup class="sidenote-mark"([^>]*)>/,
+		`<sup class="sidenote-mark"${penStyle(hex)}>`,
+	);
+	return out.replace(
+		/<span class="sidenote-body"([^>]*)>[\s\S]*?<\/span><\/span>$/,
+		`<span class="sidenote-body"${penStyle(hex)}>${escapeHtml(note)}</span></span>`,
+	);
 }
 
 function escapeHtml(input: string): string {

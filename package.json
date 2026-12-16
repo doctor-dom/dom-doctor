@@ -11,7 +11,8 @@
     "deploy": "astro build && wrangler deploy",
     "preview": "astro preview",
     "astro": "astro",
-    "generate-types": "wrangler types"
+    "generate-types": "wrangler types",
+    "generate:syntax": "node --experimental-strip-types scripts/generate-notebook-syntax.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",

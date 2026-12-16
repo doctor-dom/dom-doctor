@@ -47,6 +47,8 @@ If deploy reports existing DNS records on the apex, remove the current **A/CNAME
 
 In **Rules → Redirect Rules**, redirect `www.dom.doctor` to `https://dom.doctor` (301).
 
-## Workers Builds
+## Deploy on merge (GitHub Actions)
 
-Connect the GitHub repo, branch `main`, build command `npm run build`, deploy `npx wrangler deploy`. Set build environment variables: `PUBLIC_TURNSTILE_SITEKEY`, optional `PUBLIC_CF_WEB_ANALYTICS_TOKEN`. Worker secrets stay in the dashboard: `TURNSTILE_SECRET`, `CONTACT_TO`.
+This repo uses [.github/workflows/deploy.yml](../.github/workflows/deploy.yml) on push to `main`. Set repository secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `PUBLIC_TURNSTILE_SITEKEY`, optional `PUBLIC_CF_WEB_ANALYTICS_TOKEN`. Worker secrets stay in the dashboard: `TURNSTILE_SECRET`, `CONTACT_TO`.
+
+Do **not** also connect **Workers Builds** to the same branch, or each merge will deploy twice.
