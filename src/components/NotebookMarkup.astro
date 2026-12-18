@@ -1,0 +1,15 @@
+---
+import { renderNotebookMarkdown, unwrapSingleParagraph } from "../lib/notebook-markdown.ts";
+
+interface Props {
+	source: string;
+	file?: string;
+	inline?: boolean;
+}
+
+const { source, file, inline = false } = Astro.props;
+const rendered = source ? await renderNotebookMarkdown(source, file) : "";
+const html = inline ? unwrapSingleParagraph(rendered) : rendered;
+---
+
+{html ? <Fragment set:html={html} /> : null}

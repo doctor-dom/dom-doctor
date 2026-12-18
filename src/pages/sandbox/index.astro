@@ -1,0 +1,70 @@
+---
+export const prerender = true;
+
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import LandingMarkup from "../../components/LandingMarkup.astro";
+import SiteLink from "../../components/SiteLink.astro";
+import NotebookMarkup from "../../components/NotebookMarkup.astro";
+import { getCollection } from "astro:content";
+import { sandboxGitHubUrl } from "../../lib/sandbox-source.ts";
+
+const sandboxes = (await getCollection("sandboxes", ({ data }) => !data.draft)).sort(
+	(a, b) => b.data.updated.valueOf() - a.data.updated.valueOf(),
+);
+---
+
+<BaseLayout title="Sandbox" current="sandbox">
+	<h1>Sandbox</h1>
+	<p class="notebook-meta">
+		Repos on doctor-dom listed for future runners. The notebook does not clone or run them yet.
+	</p>
+	<LandingMarkup page="sandbox" />
+	<ul class="entry-list">
+		{
+			sandboxes.map((entry) => {
+				const { title, summary, visibility, repo, live, runtime } = entry.data;
+				const isPublic = visibility === "public";
+				const ghUrl = isPublic ? sandboxGitHubUrl(repo) : null;
+				return (
+					<li>
+						{live ? (
+							<SiteLink href={live}>{title}</SiteLink>
+						) : (
+							<strong>{title}</strong>
+						)}
+						<span class="meta">
+							{isPublic ? (
+								<>
+									{runtime} · doctor-dom/{repo}
+									{ghUrl ? (
+										<>
+											{" · "}
+											<SiteLink href={ghUrl}>GitHub</SiteLink>
+										</>
+									) : null}
+									{live ? (
+										<>
+											{" · "}
+											<SiteLink href={live}>live</SiteLink>
+										</>
+									) : null}
+									{" · "}
+								</>
+							) : null}
+							<NotebookMarkup
+								source={summary}
+								file={`src/content/sandboxes/${entry.id}.md#summary`}
+								inline
+							/>
+						</span>
+					</li>
+				);
+			})
+		}
+	</ul>
+	{
+		sandboxes.length === 0 ? (
+			<p>Nothing published yet. Add entries under <code>src/content/sandboxes/</code> or set <code>draft: false</code>.</p>
+		) : null
+	}
+</BaseLayout>

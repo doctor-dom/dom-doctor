@@ -2,6 +2,8 @@
 export const prerender = true;
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import LandingMarkup from "../../components/LandingMarkup.astro";
+import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import { getCollection } from "astro:content";
 
 const projects = (await getCollection("projects", ({ data }) => !data.draft)).sort(
@@ -12,13 +14,19 @@ const projects = (await getCollection("projects", ({ data }) => !data.draft)).so
 <BaseLayout title="Projects" current="projects">
 	<h1>Projects</h1>
 	<p class="notebook-meta">Catalog of repositories worth showing. Canonical code stays on GitHub.</p>
+	<LandingMarkup page="projects" />
 	<ul class="entry-list">
 		{
 			projects.map((project) => (
 				<li>
 					<a href={`/projects/${project.id}`}>{project.data.title}</a>
 					<span class="meta">
-						{project.data.status} · {project.data.role} · {project.data.summary}
+						{project.data.status} · {project.data.role} ·{" "}
+						<NotebookMarkup
+							source={project.data.summary}
+							file={`src/content/projects/${project.id}.md#summary`}
+							inline
+						/>
 					</span>
 				</li>
 			))

@@ -3,6 +3,7 @@ export const prerender = true;
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import NotebookProse from "../../components/NotebookProse.astro";
+import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import { getCollection, render } from "astro:content";
 
 export async function getStaticPaths() {
@@ -24,7 +25,7 @@ const { data } = entry;
 	<p class="notebook-meta">
 		{data.status} · {data.audience} · {data.role} · updated {data.updated.toISOString().slice(0, 10)}
 	</p>
-	<p>{data.summary}</p>
+	<NotebookMarkup source={data.summary} file={`src/content/projects/${entry.id}.md#summary`} />
 	<ul>
 		{data.repo ? <li><a href={data.repo}>Repository</a></li> : null}
 		{data.live ? <li><a href={data.live}>Live demo</a></li> : null}

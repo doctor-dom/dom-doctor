@@ -5,11 +5,24 @@ const LOG_DIR = path.join(process.cwd(), "logs");
 const LOG_FILE = path.join(LOG_DIR, "notebook-syntax.log");
 
 let initialized = false;
+let writable = true;
+
+function tryWrite(fn: () => void) {
+	if (!writable) return;
+	try {
+		fn();
+	} catch {
+		writable = false;
+	}
+}
 
 export function resetNotebookSyntaxLog() {
-	fs.mkdirSync(LOG_DIR, { recursive: true });
-	fs.writeFileSync(LOG_FILE, "", "utf8");
-	initialized = true;
+	tryWrite(() => {
+		fs.mkdirSync(LOG_DIR, { recursive: true });
+		fs.writeFileSync(LOG_FILE, "", "utf8");
+		initialized = true;
+	});
+	if (!writable) initialized = true;
 }
 
 function ensureLog() {
@@ -23,8 +36,11 @@ export function logNotebookSyntax(
 	action: string,
 ) {
 	ensureLog();
+	if (!writable) return;
 	const line = `${file}\t${snippet.replace(/\s+/g, " ").slice(0, 80)}\t${issue}\t${action}\n`;
-	fs.appendFileSync(LOG_FILE, line, "utf8");
+	tryWrite(() => {
+		fs.appendFileSync(LOG_FILE, line, "utf8");
+	});
 }
 
 export function notebookLogPath() {

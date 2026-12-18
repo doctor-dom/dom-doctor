@@ -23,3 +23,6 @@ pnpm-debug.log*
 # wrangler
 .wrangler/
 worker-configuration.d.ts
+
+# published notebook figures
+public/media/

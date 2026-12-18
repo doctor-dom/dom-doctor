@@ -3,6 +3,7 @@ export const prerender = true;
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import NotebookProse from "../../components/NotebookProse.astro";
+import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import Disclaimer from "../../components/Disclaimer.astro";
 import { getCollection, render } from "astro:content";
 
@@ -26,7 +27,10 @@ const { data } = entry;
 		{data.category} · {data.setting} · as of {data.asOf.toISOString().slice(0, 10)} · still using:{" "}
 		{data.stillUsing}
 	</p>
-	<p><strong>Summary.</strong> {data.summary}</p>
+	<p>
+		<strong>Summary.</strong>{" "}
+		<NotebookMarkup source={data.summary} file={`src/content/reviews/${entry.id}.md#summary`} inline />
+	</p>
 	<p>
 		<strong>Would repeat?</strong> {data.wouldRepeat ? "yes" : "no"} · <strong>Conflicts:</strong> {data.conflicts}
 	</p>

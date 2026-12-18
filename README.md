@@ -8,7 +8,10 @@ Physician-scientist lab notebook: about page, project catalog, tool reviews, and
 - `src/content/projects/*.md` — repository catalog
 - `src/content/reviews/*.md` — first-person tool notes
 - `src/content/notes/*.md` — journal / build log
+- `src/content/sandboxes/*.md` — doctor-dom repos for future runners (sandbox tab)
 - `src/content/legend.md` — pen names (`red`, `blue`, …) mapped to hex colors
+- `src/content/figures/` — pictures for any entry or landing page
+- `src/content/landings/*.md` — optional markdown at the top of home and section indexes (`home.md`, `notes.md`, `projects.md`, `reviews.md`, `sandbox.md`)
 
 Set `draft: true` in front matter until an entry should appear on the home page and indexes.
 
@@ -40,7 +43,40 @@ Add live^((#url)) in front matter.
 Margin[url]: blue check the URL when deployed
 ```
 
-Pen and margin typos do not fail the build. Issues are listed in `logs/notebook-syntax.log` (gitignored). A bad front-matter field still fails `astro build`.
+The same marks work in YAML string fields that render as prose (`longBio`, `shortBio`, `summary`, `affiliations`, `disclosures`). They run through the notebook parser at build, same as the markdown body. Quote the YAML value when it contains `:` or `"`. Titles, dates, URLs, and enums stay plain text.
+
+**Images** are CommonMark, with the path relative to the markdown file:
+
+```md
+![Mitochondria plate](../figures/mito.png){width=480 align=center}
+```
+
+Save the file in `src/content/figures/` and commit it with the markdown. Optional subfolders are filing only (`../figures/journal/plate.png`). `{width}` is the layout width in CSS pixels, capped at the writing column (about 864px). `{align}` is `left`, `center`, or `right`. Omit the `{…}` trailer and the image uses the full column, centered. The same line works in YAML prose; resolve it from the content file that holds the field.
+
+The build turns each referenced raster into a WebP at twice the layout width (retina), never wider than 1800px, and aims for under 200 KB. SVG is copied as SVG. The live URL is `/media/…` on the Worker. A source file over 25 MiB fails `astro build` (the Worker’s per-file asset cap). A version may hold 20,000 asset files on the Free plan and 100,000 on Paid. Requests for `/media/` do not add Worker request charges.
+
+Pen and margin typos do not fail the build. An empty `![]()` is omitted and logged. Issues are listed in `logs/notebook-syntax.log` (gitignored). A bad front-matter field, a missing picture, or a path outside `src/content/figures/` still fails `astro build`.
+
+### Add a tab
+
+1. Add `{ href: "/path", label: "label", key: "key" }` to the `nav` array in `src/layouts/BaseLayout.astro`. Header tabs stay in the same window.
+2. Add `src/pages/...` with `<BaseLayout current="key">`.
+3. If the tab lists markdown entries, define a collection in `src/content.config.ts` and add files under `src/content/...`.
+
+### Sandbox entries
+
+Files live in `src/content/sandboxes/`. Fields: `title`, `summary`, `updated`, `draft`, `visibility` (`public` | `private`), `repo` (name only, under `doctor-dom`), optional `live`, `runtime` (`link` until a runner exists). The owner is fixed in `src/lib/sandbox-source.ts`. `repo` and `live` on `/sandbox` render through `SiteLink`, which opens a new window by default. Pass `newWindow={false}` on `SiteLink` only when a link should replace the notebook page.
+
+A sandbox body is ordinary notebook markdown. Pens, strikes, carets, and `Margin` lines use the same parser as other entries (`src/lib/remark-notebook.ts`, `src/content/legend.md`, [docs/notebook-syntax.html](./docs/notebook-syntax.html)).
+
+### Point a sandbox Worker at a repo
+
+No new GitHub or Cloudflare token is required for this catalog.
+
+1. Add `src/content/sandboxes/<name>.md`. Set `repo` to the repository name on `doctor-dom` only (for example `repo: dom-doctor`). Leave `runtime: link`. Set `draft: true` until the row should appear.
+2. The owner is already `doctor-dom` in `src/lib/sandbox-source.ts`. Do not add a GitHub token, GitHub App key, or Cloudflare API token to this site for sandboxes.
+3. When a runner Worker exists, point that Worker at `doctor-dom/<repo>` from the same `repo` field. Cloudflare Sandbox is the shell for that Worker; it is not installed with the notebook Worker.
+4. After the runner has a URL, set `live` and `draft: false`. The notebook does not clone the repo. `visibility: private` hides the GitHub link on the public list; use Cloudflare Access on `live` if the running app should stay private.
 
 ### Publish
 

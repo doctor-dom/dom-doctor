@@ -3,6 +3,7 @@ export const prerender = true;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
 import NotebookProse from "../components/NotebookProse.astro";
+import NotebookMarkup from "../components/NotebookMarkup.astro";
 import Disclaimer from "../components/Disclaimer.astro";
 import { render } from "astro:content";
 import { getProfile, profileLinks } from "../lib/profile";
@@ -18,7 +19,7 @@ const pageTitle = profile.data.name ? `About · ${profile.data.name}` : "About";
 	<p class="notebook-meta">{profile.data.role}</p>
 	{
 		profile.data.longBio ? (
-			<p>{profile.data.longBio}</p>
+			<NotebookMarkup source={profile.data.longBio} file="src/content/profile/index.md#longBio" />
 		) : (
 			<p>Add <code>longBio</code> in <code>src/content/profile/index.md</code>.</p>
 		)
@@ -30,7 +31,9 @@ const pageTitle = profile.data.name ? `About · ${profile.data.name}` : "About";
 				<h2>Affiliations</h2>
 				<ul>
 					{profile.data.affiliations.map((line) => (
-						<li>{line}</li>
+						<li>
+							<NotebookMarkup source={line} file="src/content/profile/index.md#affiliations" inline />
+						</li>
 					))}
 				</ul>
 			</>
@@ -43,7 +46,9 @@ const pageTitle = profile.data.name ? `About · ${profile.data.name}` : "About";
 				<h2>Disclosures</h2>
 				<ul>
 					{profile.data.disclosures.map((line) => (
-						<li>{line}</li>
+						<li>
+							<NotebookMarkup source={line} file="src/content/profile/index.md#disclosures" inline />
+						</li>
 					))}
 				</ul>
 			</>

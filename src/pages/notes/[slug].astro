@@ -3,6 +3,7 @@ export const prerender = true;
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import NotebookProse from "../../components/NotebookProse.astro";
+import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import Disclaimer from "../../components/Disclaimer.astro";
 import { getCollection, render } from "astro:content";
 
@@ -25,7 +26,7 @@ const { data } = entry;
 	<p class="notebook-meta">
 		{data.date.toISOString().slice(0, 10)} · {data.status} · {data.setting}
 	</p>
-	<p>{data.summary}</p>
+	<NotebookMarkup source={data.summary} file={`src/content/notes/${entry.id}.md#summary`} />
 	<NotebookProse>
 		<Content />
 	</NotebookProse>

@@ -111,9 +111,45 @@ a {
 .notebook-page h3,
 .notebook-page p,
 .notebook-page ul,
-.notebook-page ol {
+.notebook-page ol,
+.notebook-page .notebook-figure {
 	max-width: none;
 	margin: 0 0 var(--line);
+}
+
+.notebook-page .notebook-figure {
+	display: flex;
+	flex-direction: column;
+	background: none;
+	border: 0;
+	box-shadow: none;
+	padding: 0;
+}
+
+.notebook-page .notebook-figure.is-center {
+	align-items: center;
+}
+
+.notebook-page .notebook-figure.is-left {
+	align-items: flex-start;
+}
+
+.notebook-page .notebook-figure.is-right {
+	align-items: flex-end;
+}
+
+.notebook-page .notebook-figure img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+.notebook-page .notebook-figure figcaption {
+	font-family: "Literata", Georgia, "Times New Roman", serif;
+	font-size: 0.85rem;
+	line-height: var(--line);
+	color: var(--ink-muted);
+	margin-top: 0.15rem;
 }
 
 .notebook-page h1 {

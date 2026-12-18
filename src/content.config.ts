@@ -1,5 +1,18 @@
 import { defineCollection, z } from "astro:content";
 import { glob } from "astro/loaders";
+import { sandboxRepoName } from "./lib/sandbox-source.ts";
+
+const sandboxRepoField = z
+	.string()
+	.min(1)
+	.refine((value) => {
+		try {
+			sandboxRepoName(value);
+			return true;
+		} catch {
+			return false;
+		}
+	}, 'repo must be a repository name on doctor-dom only (example: "dom-doctor")');
 
 const profile = defineCollection({
 	loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/profile" }),
@@ -61,4 +74,18 @@ const notes = defineCollection({
 	}),
 });
 
-export const collections = { profile, projects, reviews, notes };
+const sandboxes = defineCollection({
+	loader: glob({ pattern: "**/*.{md,mdx}", base: "./src/content/sandboxes" }),
+	schema: z.object({
+		title: z.string(),
+		summary: z.string(),
+		visibility: z.enum(["public", "private"]),
+		repo: sandboxRepoField,
+		live: z.string().url().optional(),
+		runtime: z.enum(["link", "worker", "sandbox"]).default("link"),
+		updated: z.coerce.date(),
+		draft: z.boolean().default(false),
+	}),
+});
+
+export const collections = { profile, projects, reviews, notes, sandboxes };

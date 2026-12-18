@@ -17,24 +17,10 @@ export function resetPenLegendCache() {
 	cached = null;
 }
 
-export function loadPenLegend(): PenLegend {
-	if (cached) return cached;
-
+export function parseLegendSource(raw: string): PenLegend {
 	const names = new Map<string, string>();
 	let defaultHex = FALLBACK_DEFAULT;
 
-	if (!fs.existsSync(LEGEND_PATH)) {
-		logNotebookSyntax(
-			"src/content/legend.md",
-			"(missing)",
-			"legend file missing",
-			`using default ${FALLBACK_DEFAULT}`,
-		);
-		cached = { defaultHex: FALLBACK_DEFAULT, names };
-		return cached;
-	}
-
-	const raw = fs.readFileSync(LEGEND_PATH, "utf8");
 	for (const line of raw.split(/\r?\n/)) {
 		const trimmed = line.trim();
 		if (!trimmed || /^#\s/.test(trimmed)) continue;
@@ -78,7 +64,38 @@ export function loadPenLegend(): PenLegend {
 		defaultHex = FALLBACK_DEFAULT;
 	}
 
-	cached = { defaultHex, names };
+	return { defaultHex, names };
+}
+
+function readLegendFile(): string | null {
+	try {
+		if (fs.existsSync(LEGEND_PATH)) return fs.readFileSync(LEGEND_PATH, "utf8");
+	} catch {
+		return null;
+	}
+	return null;
+}
+
+export function loadPenLegend(rawOverride?: string): PenLegend {
+	if (rawOverride) {
+		cached = parseLegendSource(rawOverride);
+		return cached;
+	}
+	if (cached) return cached;
+
+	const fromDisk = readLegendFile();
+	if (!fromDisk) {
+		logNotebookSyntax(
+			"src/content/legend.md",
+			"(missing)",
+			"legend file missing",
+			`using default ${FALLBACK_DEFAULT}`,
+		);
+		cached = { defaultHex: FALLBACK_DEFAULT, names: new Map() };
+		return cached;
+	}
+
+	cached = parseLegendSource(fromDisk);
 	return cached;
 }
 

@@ -1,5 +1,6 @@
 ---
 import "../styles/notebook.css";
+import "../lib/notebook-media-bootstrap.ts";
 
 interface Props {
 	title: string;
@@ -14,6 +15,7 @@ const nav = [
 	{ href: "/", label: "bench", key: "home" },
 	{ href: "/about", label: "about", key: "about" },
 	{ href: "/projects", label: "projects", key: "projects" },
+	{ href: "/sandbox", label: "sandbox", key: "sandbox" },
 	{ href: "/reviews", label: "reviews", key: "reviews" },
 	{ href: "/notes", label: "journal", key: "notes" },
 	{ href: "/contact", label: "contact", key: "contact" },
@@ -59,5 +61,8 @@ const nav = [
 				<slot />
 			</main>
 		</div>
+		<script>
+			import "../scripts/sidenotes";
+		</script>
 	</body>
 </html>

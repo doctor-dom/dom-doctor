@@ -161,9 +161,28 @@ Margin[apex]: blue wait until the A record is free</pre>
       <h3>Browser layout (sidenotes.ts)</h3>
       <p class="hint">Notes with a caret are hoisted into <code>.sidenote-gutter</code>; arrows are <code>path</code> elements in <code>.sidenote-arrows</code> with <code>stroke</code> and marker fill set to the note's <code>--pen</code> / <code>data-pen</code> hex.</p>
     </section>
+    <section>
+      <h2>Figure (column, centered)</h2>
+      <h3>Markdown</h3>
+      <pre class="src">![Syntax specimen](../figures/syntax-specimen.png){width=480 align=center}</pre>
+      <h3>After remark-notebook</h3>
+      <pre class="out">&lt;figure class="notebook-figure is-center"&gt;&lt;img src="/media/syntax-specimen.webp" alt="Syntax specimen" width="480" height="320" /&gt;&lt;figcaption&gt;Syntax specimen&lt;/figcaption&gt;&lt;/figure&gt;</pre>
+      <h3>Browser layout (sidenotes.ts)</h3>
+      <p class="hint">Notes with a caret are hoisted into <code>.sidenote-gutter</code>; arrows are <code>path</code> elements in <code>.sidenote-arrows</code> with <code>stroke</code> and marker fill set to the note's <code>--pen</code> / <code>data-pen</code> hex.</p>
+    </section>
+    <section>
+      <h2>Figure with empty alt (omitted)</h2>
+      <h3>Markdown</h3>
+      <pre class="src">![](../figures/syntax-specimen.png)</pre>
+      <h3>After remark-notebook</h3>
+      <pre class="out">(no html nodes)</pre>
+      <h3>Browser layout (sidenotes.ts)</h3>
+      <p class="hint">Notes with a caret are hoisted into <code>.sidenote-gutter</code>; arrows are <code>path</code> elements in <code>.sidenote-arrows</code> with <code>stroke</code> and marker fill set to the note's <code>--pen</code> / <code>data-pen</code> hex.</p>
+    </section>
 <section><h2>notebook-syntax.log (this run)</h2><pre class="log">docs/syntax-specimen.md	^((#url))	no margin line for id	caret kept, no arrow
 docs/syntax-specimen.md	^((#apex))	no margin line for id	caret kept, no arrow
 docs/syntax-specimen.md	++#c2512 shipped++	no space after hex	left as typed text in #1f4fd1
+src/content/notes/example-journal-entry.md	![](../figures/syntax-specimen.png)	image alt was empty	omitted
 </pre></section>
 </body>
 </html>

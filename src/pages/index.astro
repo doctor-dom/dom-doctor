@@ -2,6 +2,8 @@
 export const prerender = true;
 
 import BaseLayout from "../layouts/BaseLayout.astro";
+import LandingMarkup from "../components/LandingMarkup.astro";
+import NotebookMarkup from "../components/NotebookMarkup.astro";
 import { getCollection } from "astro:content";
 import { getProfile, profileLinks } from "../lib/profile";
 
@@ -24,9 +26,10 @@ const pageTitle = titleParts.length ? titleParts.join(" · ") : "dom.doctor";
 		{profile.data.role || "Role"}
 		{profile.data.focus ? ` · ${profile.data.focus}` : ""}
 	</p>
+	<LandingMarkup page="home" />
 	{
 		profile.data.shortBio ? (
-			<p>{profile.data.shortBio}</p>
+			<NotebookMarkup source={profile.data.shortBio} file="src/content/profile/index.md#shortBio" />
 		) : (
 			<p>
 				Short introduction goes in <code>src/content/profile/index.md</code> (<code>shortBio</code>).

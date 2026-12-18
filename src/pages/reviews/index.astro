@@ -2,7 +2,9 @@
 export const prerender = true;
 
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import LandingMarkup from "../../components/LandingMarkup.astro";
 import Disclaimer from "../../components/Disclaimer.astro";
+import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import { getCollection } from "astro:content";
 
 const reviews = (await getCollection("reviews", ({ data }) => !data.draft)).sort(
@@ -13,6 +15,7 @@ const reviews = (await getCollection("reviews", ({ data }) => !data.draft)).sort
 <BaseLayout title="Reviews" current="reviews">
 	<h1>Reviews</h1>
 	<p class="notebook-meta">First-person notes on tools I actually use. Not endorsements.</p>
+	<LandingMarkup page="reviews" />
 	<ul class="entry-list">
 		{
 			reviews.map((review) => (
@@ -20,7 +23,11 @@ const reviews = (await getCollection("reviews", ({ data }) => !data.draft)).sort
 					<a href={`/reviews/${review.id}`}>{review.data.tool}</a>
 					<span class="meta">
 						{review.data.asOf.toISOString().slice(0, 10)} · still using: {review.data.stillUsing} ·{" "}
-						{review.data.summary}
+						<NotebookMarkup
+							source={review.data.summary}
+							file={`src/content/reviews/${review.id}.md#summary`}
+							inline
+						/>
 					</span>
 				</li>
 			))

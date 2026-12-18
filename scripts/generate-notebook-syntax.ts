@@ -5,12 +5,15 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import type { Html, Root, RootContent } from "mdast";
 import { remarkNotebook } from "../src/lib/remark-notebook.ts";
+import { remarkNotebookImages } from "../src/lib/remark-notebook-images.ts";
+import { publishNotebookFigures } from "../src/lib/notebook-figures.ts";
 import { resetNotebookSyntaxLog } from "../src/lib/notebook-log.ts";
 import { loadPenLegend, resetPenLegendCache } from "../src/lib/notebook-legend.ts";
 
 type Specimen = {
 	title: string;
 	markdown: string;
+	file?: string;
 };
 
 const specimens: Specimen[] = [
@@ -75,6 +78,16 @@ const specimens: Specimen[] = [
 		title: "Bad hex (soft error)",
 		markdown: "Today I ++#c2512 shipped++ the scaffold.",
 	},
+	{
+		title: "Figure (column, centered)",
+		file: "src/content/notes/example-journal-entry.md",
+		markdown: "![Syntax specimen](../figures/syntax-specimen.png){width=480 align=center}",
+	},
+	{
+		title: "Figure with empty alt (omitted)",
+		file: "src/content/notes/example-journal-entry.md",
+		markdown: "![](../figures/syntax-specimen.png)",
+	},
 ];
 
 function collectHtml(tree: Root): string {
@@ -92,10 +105,14 @@ function collectHtml(tree: Root): string {
 	return parts.join("\n");
 }
 
-function renderMarkdown(markdown: string): string {
-	const processor = unified().use(remarkParse).use(remarkGfm).use(remarkNotebook);
+function renderMarkdown(markdown: string, file = "docs/syntax-specimen.md"): string {
+	const processor = unified()
+		.use(remarkParse)
+		.use(remarkGfm)
+		.use(remarkNotebook)
+		.use(remarkNotebookImages);
 	const tree = processor.runSync(processor.parse(markdown), {
-		path: path.join(process.cwd(), "docs/syntax-specimen.md"),
+		path: path.join(process.cwd(), file),
 	});
 	return collectHtml(tree as Root);
 }
@@ -108,7 +125,7 @@ function escHtml(s: string) {
 }
 
 function layoutSection(spec: Specimen) {
-	const html = renderMarkdown(spec.markdown);
+	const html = renderMarkdown(spec.markdown, spec.file);
 	return `    <section>
       <h2>${escHtml(spec.title)}</h2>
       <h3>Markdown</h3>
@@ -120,17 +137,19 @@ function layoutSection(spec: Specimen) {
     </section>`;
 }
 
-resetNotebookSyntaxLog();
-resetPenLegendCache();
-loadPenLegend();
+async function main() {
+	resetNotebookSyntaxLog();
+	resetPenLegendCache();
+	loadPenLegend();
+	await publishNotebookFigures();
 
-const body = specimens.map(layoutSection).join("\n");
-const logPath = path.join(process.cwd(), "logs/notebook-syntax.log");
-const logBlock = fs.existsSync(logPath)
-	? `<section><h2>notebook-syntax.log (this run)</h2><pre class="log">${escHtml(fs.readFileSync(logPath, "utf8"))}</pre></section>`
-	: "";
+	const body = specimens.map(layoutSection).join("\n");
+	const logPath = path.join(process.cwd(), "logs/notebook-syntax.log");
+	const logBlock = fs.existsSync(logPath)
+		? `<section><h2>notebook-syntax.log (this run)</h2><pre class="log">${escHtml(fs.readFileSync(logPath, "utf8"))}</pre></section>`
+		: "";
 
-const page = `<!DOCTYPE html>
+	const page = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
@@ -157,7 +176,10 @@ ${logBlock}
 </html>
 `;
 
-const outPath = path.join(process.cwd(), "docs/notebook-syntax.html");
-fs.mkdirSync(path.dirname(outPath), { recursive: true });
-fs.writeFileSync(outPath, page, "utf8");
-console.log(`Wrote ${outPath}`);
+	const outPath = path.join(process.cwd(), "docs/notebook-syntax.html");
+	fs.mkdirSync(path.dirname(outPath), { recursive: true });
+	fs.writeFileSync(outPath, page, "utf8");
+	console.log(`Wrote ${outPath}`);
+}
+
+await main();

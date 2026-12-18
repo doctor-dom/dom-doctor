@@ -1,0 +1,35 @@
+---
+import NotebookMarkup from "./NotebookMarkup.astro";
+import NotebookProse from "./NotebookProse.astro";
+
+interface Props {
+	page: "home" | "notes" | "projects" | "reviews" | "sandbox";
+}
+
+const { page } = Astro.props;
+const modules = import.meta.glob("../content/landings/*.md", {
+	query: "?raw",
+	import: "default",
+	eager: true,
+}) as Record<string, string>;
+const match = Object.entries(modules).find(([file]) =>
+	file.replace(/\\/g, "/").endsWith(`/${page}.md`),
+);
+
+function bodyOf(source: string) {
+	if (!source.startsWith("---")) return source;
+	const end = source.indexOf("\n---", 3);
+	if (end < 0) return source;
+	return source.slice(end + 4);
+}
+
+const source = match ? bodyOf(match[1]).trim() : "";
+---
+
+{
+	source ? (
+		<NotebookProse>
+			<NotebookMarkup source={source} file={`src/content/landings/${page}.md`} />
+		</NotebookProse>
+	) : null
+}

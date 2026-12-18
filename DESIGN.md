@@ -35,8 +35,13 @@ Implemented in `src/lib/remark-notebook.ts` (parse) and `src/scripts/sidenotes.t
 | `^((check live URL when deployed))` | Caret in the body; note in the closer gutter; arrow from the caret into that gutter (does not cross the sentence) |
 | `^((#id))` plus a later `Margin[id]: note` | Same as above when the note is too long to keep inline; put pen color on the `Margin` line |
 | Paragraph `Margin: note` with no caret | Gutter note with no arrow |
+| `![alt](../figures/file.png){width=480 align=center}` | Figure in the writing column; caption is the alt text |
 
 Pen names and hex values live in [`src/content/legend.md`](src/content/legend.md). Regenerate the full before/after reference: `npm run generate:syntax` → [`docs/notebook-syntax.html`](docs/notebook-syntax.html). Syntax issues that are auto-corrected are appended to `logs/notebook-syntax.log` during build.
+
+Prose YAML fields (`longBio`, `shortBio`, `summary`, affiliation and disclosure lines) use this same parser at build. Quote the YAML string if it contains `:` or `"`.
+
+Save pictures in [`src/content/figures/`](src/content/figures/). The path is relative to the markdown file, so `../figures/file.png` from a note, project, review, profile, sandbox, or landing page is the same file. The custom markdown pipeline publishes a WebP (or SVG) to `/media/` before prerender. The figure stays in the writing column, on the rules, with no card or shadow. `{width}` is layout CSS pixels, capped at the column (about 864px). The stored file is 2× that width, never wider than 1800px, and aims for under 200 KB. A source file over 25 MiB fails the build (Cloudflare Worker static-asset cap per file). Free plans allow 20,000 asset files per version; Paid allows 100,000. `/media/` requests do not count toward Worker request quotas.
 
 ### Margin notes (workflow)
 
@@ -101,8 +106,13 @@ See `src/content.config.ts` for schemas:
 - `projects/*.md` — catalog cards and detail pages
 - `reviews/*.md` — first-person tool notes
 - `notes/*.md` — journal / build log
+- `sandboxes/*.md` — `doctor-dom` repos catalogued for future runners (sandbox tab)
+- `figures/` — pictures tagged from any entry (`../figures/file.png`)
+- `landings/*.md` — optional bodies for home and section indexes
 
 ORCID and GitHub remain canonical elsewhere; this site explains which links matter.
+
+Sandbox rows use `repo` as a name under `doctor-dom` only (`src/lib/sandbox-source.ts`). The notebook does not run or clone repos. List fields, `SiteLink`, and how to point a later runner are in [README.md](./README.md). Notebook pen markup is unchanged; see [docs/notebook-syntax.html](./docs/notebook-syntax.html).
 
 ## Forms
 
@@ -111,3 +121,5 @@ Contact and subscribe use Turnstile. Subscribe is double opt-in (D1). The inbox 
 ## Deployed tools
 
 Interactive repos that need their own release cycle deploy as separate Workers (for example `tool.dom.doctor`). Link them from project front matter `live` when ready.
+
+Sandbox catalog entries reserve `doctor-dom/<repo>` for the same pattern: a separate runner Worker later, linked from sandbox `live`. No clone token on the content Worker.
