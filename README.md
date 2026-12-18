@@ -80,16 +80,45 @@ No new GitHub or Cloudflare token is required for this catalog.
 
 ### Publish
 
-1. Edit markdown under `src/content/`.
-2. Check locally: `npm run dev`.
-3. Open a pull request or push to `main`.
+An entry goes live when the files under `src/content/` are on `main` and the `dom-doctor` Worker has built that commit. The usual path starts on the PC. The other path starts from a Project page and a Cloud Agent, then the PC catches up with a pull.
 
-Merging to `main` runs [.github/workflows/deploy.yml](./.github/workflows/deploy.yml): `npm run build`, then `wrangler deploy` to the `dom-doctor` Worker (same pattern as [physiscalcs](https://physiscalcs.dev)). Do not also enable dashboard **Workers Builds** on this repo, or each merge would deploy twice.
+#### Where the work lives
 
-Manual deploy from your machine:
+**Library (Project page).** In Cursor, this project’s Library is the Project store. A page there is a working note for you and the agents: the entry you want posted, which figures, whether it is still a draft. The notebook Worker does not read the Library. Saving a page does not change the website.
+
+**Local checkout (PC).** A clone of this repo on your computer. Edit `src/content/` here when you are posting from the desk, and run `npm run dev` before you push. After a change lands on `main` from anywhere else, `git pull` makes this checkout match GitHub.
+
+**GitHub.** [doctor-dom/dom-doctor](https://github.com/doctor-dom/dom-doctor) is the source of the site. A push or merge to `main` is what starts a deploy.
+
+**Cloud Agent.** A virtual machine with a checkout of this repo and this project’s Library mounted next to it. The agent can read a Project page, write the markdown and images into `src/content/`, commit, and open a pull request. It does not upload the Worker. GitHub Actions does that after the commit is on `main`.
+
+#### Current workflow: PC ↔ GitHub ↔ Worker
+
+1. On the PC, edit markdown under `src/content/` and save pictures in `src/content/figures/`. Set `draft: true` until the entry should appear.
+2. Check it: `npm run dev`.
+3. Commit those files and push to `main`, or open a pull request and merge it.
+4. That push or merge runs [.github/workflows/deploy.yml](./.github/workflows/deploy.yml): `npm run build`, then `wrangler deploy` to the `dom-doctor` Worker (same pattern as [physiscalcs](https://physiscalcs.dev)). That upload is the webpage.
+
+Do not also enable dashboard **Workers Builds** on this repo, or each merge would deploy twice.
+
+Manual deploy from the PC, which publishes the working tree without waiting for GitHub:
 
 ```bash
 npm run deploy
+```
+
+#### Intended workflow: Project → Cloud Agent → GitHub / Worker → PC
+
+Use this when the entry starts as a Project page and a Cloud Agent should carry it onto the site. The PC is updated from GitHub after the webpage deploy, rather than being where the edit began.
+
+1. Write the brief on a Project page in the Library: the entry text, the figures, and whether it is still `draft: true`. That page stays a note. It is not the live entry.
+2. The Cloud Agent reads the page, writes the files into `src/content/` on its checkout, and pushes a branch to GitHub with a pull request.
+3. Merge the pull request to `main`. Actions deploys the `dom-doctor` Worker. That is the webpage update.
+4. On the PC, bring the local checkout in line with what just deployed:
+
+```bash
+git checkout main
+git pull origin main
 ```
 
 ## Local dev
