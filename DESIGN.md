@@ -37,7 +37,7 @@ Implemented in `src/lib/remark-notebook.ts` (parse) and `src/scripts/sidenotes.t
 | Paragraph `Margin: note` with no caret | Gutter note with no arrow |
 | `![alt](../figures/file.png){width=480 align=center}` | Figure in the writing column; caption is the alt text |
 
-Pen names and hex values live in [`src/content/legend.md`](src/content/legend.md). Regenerate the full before/after reference: `npm run generate:syntax` → [`docs/notebook-syntax.html`](docs/notebook-syntax.html). Syntax issues that are auto-corrected are appended to `logs/notebook-syntax.log` during build.
+Pen names and hex values live in [`src/content/legend.md`](src/content/legend.md). Regenerate the full before/after reference: `npm run generate:syntax` → [`docs/notebook-syntax.html`](docs/notebook-syntax.html). Syntax issues that are auto-corrected are appended to `logs/notebook-syntax.log` during build. Run `npm run review` to catch them first and preview each page.
 
 Prose YAML fields (`longBio`, `shortBio`, `summary`, affiliation and disclosure lines) use this same parser at build. Quote the YAML string if it contains `:` or `"`.
 
@@ -87,6 +87,7 @@ Several carets in one paragraph:
 Ship on workers.dev^((#preview)) first, then attach the apex^((#apex)) after DNS is clear.
 
 Margin[preview]: keep this URL for collaborators
+
 Margin[apex]: wait until the A record is free
 ```
 

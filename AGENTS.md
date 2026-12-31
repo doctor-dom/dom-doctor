@@ -12,6 +12,8 @@ astro dev --background
 
 Manage the background server with `astro dev stop`, `astro dev status`, and `astro dev logs`.
 
+After editing anything in `src/content/`, run `npm run review -- --changed` and fix what it reports. It also writes HTML mock-ups to `.review/`. The same check runs automatically on commits and pushes to `main` or `master`.
+
 ## Documentation
 
 Full documentation: https://docs.astro.build

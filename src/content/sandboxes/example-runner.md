@@ -1,6 +1,6 @@
 ---
 title: "Example sandbox (template)"
-summary: "Draft catalog entry. Point a future runner Worker at doctor-dom/<repo>; no token on this site."
+summary: "Draft catalog entry. Point a future runner Worker at `doctor-dom/<repo>`; no token on this site."
 visibility: "public"
 repo: "dom-doctor"
 runtime: "link"

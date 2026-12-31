@@ -6,6 +6,7 @@ import LandingMarkup from "../../components/LandingMarkup.astro";
 import SiteLink from "../../components/SiteLink.astro";
 import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import { getCollection } from "astro:content";
+import { sectionPages } from "../../lib/page-meta.ts";
 import { sandboxGitHubUrl } from "../../lib/sandbox-source.ts";
 
 const sandboxes = (await getCollection("sandboxes", ({ data }) => !data.draft)).sort(
@@ -14,10 +15,8 @@ const sandboxes = (await getCollection("sandboxes", ({ data }) => !data.draft)).
 ---
 
 <BaseLayout title="Sandbox" current="sandbox">
-	<h1>Sandbox</h1>
-	<p class="notebook-meta">
-		Repos on doctor-dom listed for future runners. The notebook does not clone or run them yet.
-	</p>
+	<h1>{sectionPages.sandbox.heading}</h1>
+	<p class="notebook-meta">{sectionPages.sandbox.meta}</p>
 	<LandingMarkup page="sandbox" />
 	<ul class="entry-list">
 		{

@@ -12,7 +12,12 @@
     "preview": "astro preview",
     "astro": "astro",
     "generate-types": "wrangler types",
-    "generate:syntax": "node --experimental-strip-types scripts/generate-notebook-syntax.ts"
+    "generate:syntax": "node --experimental-strip-types scripts/generate-notebook-syntax.ts",
+    "review": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/review-entries.ts",
+    "pre-publish": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/prepublish.ts",
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "prepare": "node scripts/install-hooks.mjs",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"scripts/review/*.test.ts\""
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",

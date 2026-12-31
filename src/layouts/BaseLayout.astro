@@ -1,6 +1,7 @@
 ---
 import "../styles/notebook.css";
 import "../lib/notebook-media-bootstrap.ts";
+import { nav } from "../lib/page-meta.ts";
 
 interface Props {
 	title: string;
@@ -11,16 +12,6 @@ interface Props {
 const { title, description = "Physician-scientist lab notebook on dom.doctor" } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const analyticsToken = import.meta.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN;
-const nav = [
-	{ href: "/", label: "bench", key: "home" },
-	{ href: "/about", label: "about", key: "about" },
-	{ href: "/projects", label: "projects", key: "projects" },
-	{ href: "/sandbox", label: "sandbox", key: "sandbox" },
-	{ href: "/reviews", label: "reviews", key: "reviews" },
-	{ href: "/notes", label: "journal", key: "notes" },
-	{ href: "/contact", label: "contact", key: "contact" },
-	{ href: "/colophon", label: "colophon", key: "colophon" },
-];
 ---
 
 <!doctype html>

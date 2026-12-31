@@ -8,11 +8,30 @@ import {
 	penStyle,
 	type PenLegend,
 } from "./notebook-legend.ts";
-import { logNotebookSyntax } from "./notebook-log.ts";
+import { logNotebookSyntax, recordNotebookMark } from "./notebook-log.ts";
 
 /** `++ink++`, `^((note))`, `^((#id))`. Avoid `[]`/`{}` so Markdown/Astro do not eat the marker. */
 const INLINE = /\+\+([^+]+)\+\+|\^\(\(#([A-Za-z][\w-]*)\)\)|\^\(\(([\s\S]+?)\)\)/g;
 const HEX_ID_RE = /^[0-9a-fA-F]{6}$/;
+
+type At = { line?: number; column?: number };
+
+/** Source positions of generated nodes, kept off the nodes themselves. */
+const positions = new WeakMap<object, At>();
+
+function at(node: { position?: { start: { line: number; column: number } } }): At {
+	const start = node.position?.start;
+	if (start) return { line: start.line, column: start.column };
+	return positions.get(node) ?? {};
+}
+
+function offsetAt(base: At, value: string, offset: number): At {
+	if (base.line === undefined) return base;
+	const before = value.slice(0, offset);
+	const lastBreak = before.lastIndexOf("\n");
+	if (lastBreak < 0) return { line: base.line, column: (base.column ?? 1) + offset };
+	return { line: base.line + before.split("\n").length - 1, column: offset - lastBreak };
+}
 
 type Ctx = {
 	legend: PenLegend;
@@ -55,12 +74,14 @@ export const remarkNotebook: Plugin<[], Root> = () => (tree, file) => {
 		if (!parent || index === undefined) return;
 		const raw = phrasingToText(node.children as PhrasingContent[]);
 		const snippet = `~~${raw}~~`;
-		const { text, hex } = parsePenPrefix(raw, legend, ctx.file, snippet);
+		const where = at(node);
+		const { text, hex, token } = parsePenPrefix(raw, legend, ctx.file, snippet, where);
 		if (!text.trim()) {
-			logNotebookSyntax(ctx.file, snippet, "strike had no text", "omitted");
+			logNotebookSyntax(ctx.file, snippet, "strike had no text", "omitted", { ...where, rule: "mark/empty" });
 			parent.children.splice(index, 1);
-			return;
+			return index;
 		}
+		recordNotebookMark({ kind: "strike", text, pen: hex, penToken: token, ...where });
 		parent.children[index] = {
 			type: "html",
 			value: `<del${penStyle(hex)}>${escapeHtml(text)}</del>`,
@@ -79,6 +100,7 @@ export const remarkNotebook: Plugin<[], Root> = () => (tree, file) => {
 					`Margin[${parsed.id}]:`,
 					"duplicate margin id",
 					"shown as hanging note",
+					{ ...at(node), rule: "margin/duplicate-id", detail: parsed.id },
 				);
 				parent.children[index] = looseMarginHtml(parsed.note, parsed.hex);
 				return;
@@ -86,13 +108,14 @@ export const remarkNotebook: Plugin<[], Root> = () => (tree, file) => {
 			if (fillSidenote(tree, parsed.id, parsed.note, parsed.hex)) {
 				ctx.filledSidenoteIds.add(parsed.id);
 				parent.children.splice(index, 1);
-				return;
+				return index;
 			}
 			logNotebookSyntax(
 				ctx.file,
 				`Margin[${parsed.id}]:`,
 				"no caret for id",
 				"hanging note, no arrow",
+				{ ...at(node), rule: "margin/no-caret", detail: parsed.id },
 			);
 			parent.children[index] = looseMarginHtml(parsed.note, parsed.hex);
 			return;
@@ -101,7 +124,7 @@ export const remarkNotebook: Plugin<[], Root> = () => (tree, file) => {
 		const attached = fillNearestPending(parent.children, index, parsed.note, parsed.hex);
 		if (attached) {
 			parent.children.splice(index, 1);
-			return;
+			return index;
 		}
 
 		parent.children[index] = looseMarginHtml(parsed.note, parsed.hex);
@@ -117,6 +140,7 @@ export const remarkNotebook: Plugin<[], Root> = () => (tree, file) => {
 				`^((#${id}))`,
 				"id looks like a color and has no note",
 				`caret kept in ${ctx.legend.defaultHex}, no arrow`,
+				{ ...at(node), rule: "margin/hex-like-id", detail: id },
 			);
 		} else {
 			logNotebookSyntax(
@@ -124,6 +148,7 @@ export const remarkNotebook: Plugin<[], Root> = () => (tree, file) => {
 				id ? `^((#${id}))` : "^((#id))",
 				"no margin line for id",
 				"caret kept, no arrow",
+				{ ...at(node), rule: "margin/unmatched-id", detail: id },
 			);
 		}
 	});
@@ -145,9 +170,10 @@ function rewritePhrasing(
 			if (cur.value.length > 1) {
 				out.push({ type: "text", value: cur.value.slice(0, -1) });
 			}
-			const { text, hex } = parsePenPrefix(note, ctx.legend, ctx.file, `^(${note})`);
+			const where = at(next);
+			const { text, hex } = parsePenPrefix(note, ctx.legend, ctx.file, `^(${note})`, where);
 			if (!text.trim()) {
-				logNotebookSyntax(ctx.file, "^((…))", "sidenote had no text", "omitted");
+				logNotebookSyntax(ctx.file, "^((…))", "sidenote had no text", "omitted", { ...where, rule: "mark/empty" });
 				i += 1;
 				continue;
 			}
@@ -157,7 +183,7 @@ function rewritePhrasing(
 		}
 
 		if (cur.type === "text") {
-			out.push(...splitText(cur.value, ctx, nextId));
+			out.push(...splitText(cur.value, ctx, nextId, at(cur)));
 			continue;
 		}
 
@@ -175,7 +201,7 @@ function rewritePhrasing(
 	return out;
 }
 
-function splitText(value: string, ctx: Ctx, nextId: () => string): PhrasingContent[] {
+function splitText(value: string, ctx: Ctx, nextId: () => string, base: At = {}): PhrasingContent[] {
 	if (!/\+\+|\^\(\(/.test(value)) {
 		return [{ type: "text", value }];
 	}
@@ -189,6 +215,13 @@ function splitText(value: string, ctx: Ctx, nextId: () => string): PhrasingConte
 			children.push({ type: "text", value: value.slice(last, match.index) });
 		}
 
+		const where = offsetAt(base, value, match.index);
+		const push = (html: string) => {
+			const node: Html = { type: "html", value: html };
+			positions.set(node, where);
+			children.push(node);
+		};
+
 		if (match[1] !== undefined) {
 			const snippet = `++${match[1]}++`;
 			const inner = match[1].trimStart();
@@ -198,39 +231,37 @@ function splitText(value: string, ctx: Ctx, nextId: () => string): PhrasingConte
 					snippet,
 					"no space after hex",
 					`left as typed text in ${ctx.legend.defaultHex}`,
+					{ ...where, rule: "pen/invalid-hex", detail: inner.split(/\s/)[0] },
 				);
-				children.push({
-					type: "html",
-					value: `<span class="handwritten"${penStyle(ctx.legend.defaultHex)}>${escapeHtml(match[1])}</span>`,
-				});
+				recordNotebookMark({ kind: "insertion", text: match[1], pen: ctx.legend.defaultHex, ...where });
+				push(`<span class="handwritten"${penStyle(ctx.legend.defaultHex)}>${escapeHtml(match[1])}</span>`);
 			} else {
-				const { text, hex } = parsePenPrefix(match[1], ctx.legend, ctx.file, snippet);
+				const { text, hex, token } = parsePenPrefix(match[1], ctx.legend, ctx.file, snippet, where);
 				if (!text.trim()) {
-					logNotebookSyntax(ctx.file, snippet, "handwritten mark had no text", "omitted");
+					logNotebookSyntax(ctx.file, snippet, "handwritten mark had no text", "omitted", { ...where, rule: "mark/empty" });
 				} else {
-					children.push({
-						type: "html",
-						value: `<span class="handwritten"${penStyle(hex)}>${escapeHtml(text)}</span>`,
-					});
+					recordNotebookMark({ kind: "insertion", text, pen: hex, penToken: token, ...where });
+					push(`<span class="handwritten"${penStyle(hex)}>${escapeHtml(text)}</span>`);
 				}
 			}
 		} else if (match[2] !== undefined) {
-			children.push({
-				type: "html",
-				value: sidenoteHtml(match[2], "", ctx.legend.defaultHex, true),
-			});
+			recordNotebookMark({ kind: "caret", text: "", id: match[2], pen: ctx.legend.defaultHex, ...where });
+			push(sidenoteHtml(match[2], "", ctx.legend.defaultHex, true));
 		} else if (match[3] !== undefined) {
 			const snippet = `^(( ${match[3]} ))`;
-			const { text, hex } = parsePenPrefix(
+			const located = { ...where, source: match[0] };
+			const { text, hex, token } = parsePenPrefix(
 				match[3].trim(),
 				ctx.legend,
 				ctx.file,
 				snippet,
+				located,
 			);
 			if (!text.trim()) {
-				logNotebookSyntax(ctx.file, "^((…))", "sidenote had no text", "omitted");
+				logNotebookSyntax(ctx.file, "^((…))", "sidenote had no text", "omitted", { ...located, rule: "mark/empty" });
 			} else {
-				children.push({ type: "html", value: sidenoteHtml(nextId(), text, hex) });
+				recordNotebookMark({ kind: "note", text, pen: hex, penToken: token, ...where });
+				push(sidenoteHtml(nextId(), text, hex));
 			}
 		}
 
@@ -279,7 +310,9 @@ function parseMarginParagraph(
 	const snippet = labeled
 		? `Margin[${labeled[1]}]: ${body}`
 		: `Margin: ${body}`;
-	const { text, hex } = parsePenPrefix(body, ctx.legend, ctx.file, snippet);
+	const where = at(node);
+	const { text, hex, token } = parsePenPrefix(body, ctx.legend, ctx.file, snippet, where);
+	recordNotebookMark({ kind: "margin", text, pen: hex, penToken: token, id: labeled?.[1].trim(), ...where });
 	return {
 		id: labeled?.[1].trim(),
 		note: text,

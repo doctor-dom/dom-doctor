@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logNotebookSyntax } from "./notebook-log.ts";
+import { captureNotebookIssues, logNotebookSyntax, type NotebookIssue } from "./notebook-log.ts";
 
 export const COLUMN_LAYOUT_WIDTH = 864;
 export const MAX_FILE_WIDTH = 1800;
@@ -26,12 +26,18 @@ type FigureRef = {
 	alt: string;
 	attrs: FigureAttrs;
 	snippet: string;
+	attrRaw?: string;
+	offset: number;
+	source: string;
 };
 
 export class NotebookImageError extends Error {
-	constructor(message: string) {
+	rule: string;
+
+	constructor(message: string, rule = "figure/invalid-path") {
 		super(message);
 		this.name = "NotebookImageError";
+		this.rule = rule;
 	}
 }
 
@@ -69,8 +75,15 @@ export function lookupNotebookMedia(key: string): MediaAsset | undefined {
 	return undefined;
 }
 
+let projectRoot: string | null = null;
+
+/** Point figure resolution at another checkout, such as a git snapshot. */
+export function setFiguresProjectRoot(root: string | null) {
+	projectRoot = root;
+}
+
 export function contentRoot() {
-	return path.resolve(process.cwd(), "src/content");
+	return path.resolve(projectRoot ?? process.cwd(), "src/content");
 }
 
 export function figuresRoot() {
@@ -94,7 +107,7 @@ export function parseFigureAttrs(raw: string | undefined, file: string, snippet:
 	for (const token of body.split(/\s+/)) {
 		const eq = token.indexOf("=");
 		if (eq < 1) {
-			logNotebookSyntax(file, snippet, `ignored figure token ${token}`, "dropped");
+			logNotebookSyntax(file, snippet, `ignored figure token ${token}`, "dropped", { rule: "figure/unknown-attr", detail: token });
 			continue;
 		}
 		const key = token.slice(0, eq).toLowerCase();
@@ -102,7 +115,7 @@ export function parseFigureAttrs(raw: string | undefined, file: string, snippet:
 		if (key === "width") {
 			const width = Number(value);
 			if (!Number.isFinite(width) || width <= 0) {
-				logNotebookSyntax(file, snippet, "width was not a positive number", `using ${COLUMN_LAYOUT_WIDTH}`);
+				logNotebookSyntax(file, snippet, "width was not a positive number", `using ${COLUMN_LAYOUT_WIDTH}`, { rule: "figure/invalid-width", detail: value });
 				continue;
 			}
 			attrs.width = Math.round(width);
@@ -110,10 +123,10 @@ export function parseFigureAttrs(raw: string | undefined, file: string, snippet:
 			if (value === "left" || value === "center" || value === "right") {
 				attrs.align = value;
 			} else {
-				logNotebookSyntax(file, snippet, `align ${value} is not left, center, or right`, "using center");
+				logNotebookSyntax(file, snippet, `align ${value} is not left, center, or right`, "using center", { rule: "figure/invalid-align", detail: value });
 			}
 		} else {
-			logNotebookSyntax(file, snippet, `ignored figure token ${key}`, "dropped");
+			logNotebookSyntax(file, snippet, `ignored figure token ${key}`, "dropped", { rule: "figure/unknown-attr", detail: key });
 		}
 	}
 	return attrs;
@@ -129,6 +142,7 @@ function assertInsideFigures(abs: string) {
 	if (rel.startsWith("..") || path.isAbsolute(rel)) {
 		throw new NotebookImageError(
 			`${abs} is outside src/content/figures. Use a path such as ../figures/file.png from the markdown file.`,
+			"figure/outside",
 		);
 	}
 	return rel.replace(/\\/g, "/");
@@ -150,18 +164,20 @@ export function resolveFigureUrl(url: string, markdownFile: string, snippet: str
 	if (trimmed.includes("[[") || trimmed.includes("]]")) {
 		throw new NotebookImageError(
 			`${markdownFile}: Obsidian wikilink images are not used. Write ![alt](../figures/file.png).`,
+			"figure/wikilink",
 		);
 	}
 	if (/^(https?:)?\/\//i.test(trimmed) || /^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
-		throw new NotebookImageError(`${markdownFile}: remote image URLs are not used. Save the file in src/content/figures.`);
+		throw new NotebookImageError(`${markdownFile}: remote image URLs are not used. Save the file in src/content/figures.`, "figure/remote");
 	}
 	if (trimmed.startsWith("/")) {
 		throw new NotebookImageError(
 			`${markdownFile}: root paths such as ${trimmed} are not used. Write ../figures/file.png.`,
+			"figure/root-path",
 		);
 	}
 
-	const from = path.resolve(process.cwd(), stripFileHash(markdownFile));
+	const from = path.resolve(projectRoot ?? process.cwd(), stripFileHash(markdownFile));
 	const abs = path.resolve(path.dirname(from), trimmed);
 	const key = assertInsideFigures(abs);
 	return { abs, key };
@@ -206,8 +222,13 @@ function scanMarkdownFile(absFile: string): FigureRef[] {
 	if (WIKI_RE.test(source)) {
 		throw new NotebookImageError(
 			`${relFile}: Obsidian wikilink images are not used. Write ![alt](../figures/file.png).`,
+			"figure/wikilink",
 		);
 	}
+	return scanFigureRefs(source, relFile);
+}
+
+function scanFigureRefs(source: string, relFile: string): FigureRef[] {
 
 	const refs: FigureRef[] = [];
 	IMAGE_RE.lastIndex = 0;
@@ -222,6 +243,9 @@ function scanMarkdownFile(absFile: string): FigureRef[] {
 			alt,
 			attrs: parseFigureAttrs(match[3], relFile, snippet),
 			snippet,
+			attrRaw: match[3],
+			offset: match.index,
+			source: match[0],
 		});
 	}
 	return refs;
@@ -331,4 +355,107 @@ export function notebookMediaVitePlugin() {
 			return undefined;
 		},
 	};
+}
+
+export type FigureCheck = {
+	offset: number;
+	source: string;
+	url: string;
+	alt: string;
+	attrs: FigureAttrs;
+	abs?: string;
+	key?: string;
+	aspect?: number;
+	/** Rule id of a problem that fails the build. */
+	error?: string;
+	issues: NotebookIssue[];
+};
+
+const aspectCache = new Map<string, Promise<number | null>>();
+
+function readAspect(abs: string, stat: fs.Stats): Promise<number | null> {
+	const cacheKey = `${abs}:${stat.size}:${stat.mtimeMs}`;
+	let pending = aspectCache.get(cacheKey);
+	if (!pending) {
+		pending = import("sharp")
+			.then(({ default: sharp }) => sharp(abs).metadata())
+			.then((meta) => (meta.height || 1) / (meta.width || 1))
+			.catch(() => null);
+		aspectCache.set(cacheKey, pending);
+	}
+	return pending;
+}
+
+/** Windows ignores filename case, but the Linux deploy runner does not. */
+function hasExactCase(key: string): boolean {
+	let dir = figuresRoot();
+	for (const part of key.split("/")) {
+		if (!fs.readdirSync(dir).includes(part)) return false;
+		dir = path.join(dir, part);
+	}
+	return true;
+}
+
+/** Run the build's figure checks on markdown source without writing media or logs. */
+export async function checkNotebookFigures(source: string, markdownFile: string): Promise<FigureCheck[]> {
+	const checks: FigureCheck[] = [];
+	const wiki = WIKI_RE.exec(source);
+	if (wiki) {
+		checks.push({
+			offset: wiki.index,
+			source: wiki[0],
+			url: "",
+			alt: "",
+			attrs: { align: "center" },
+			error: "figure/wikilink",
+			issues: [],
+		});
+	}
+
+	const { result: refs } = captureNotebookIssues(() => scanFigureRefs(source, markdownFile));
+	for (const ref of refs) {
+		const { capture } = captureNotebookIssues(() => parseFigureAttrs(ref.attrRaw, markdownFile, ref.snippet));
+		const check: FigureCheck = {
+			offset: ref.offset,
+			source: ref.source,
+			url: ref.url,
+			alt: ref.alt,
+			attrs: ref.attrs,
+			issues: capture.issues,
+		};
+		checks.push(check);
+		if (!ref.alt.trim()) continue;
+
+		try {
+			Object.assign(check, resolveFigureUrl(ref.url, markdownFile, ref.snippet));
+		} catch (error) {
+			if (!(error instanceof NotebookImageError)) throw error;
+			check.error = error.rule;
+			continue;
+		}
+		const abs = check.abs as string;
+		const key = check.key as string;
+		const stat = fs.statSync(abs, { throwIfNoEntry: false });
+		if (!stat || !hasExactCase(key)) {
+			check.error = "figure/missing";
+			continue;
+		}
+		if (stat.size > MAX_SOURCE_BYTES) {
+			check.error = "figure/too-large";
+			continue;
+		}
+		const ext = path.extname(abs).toLowerCase();
+		if (!stat.isFile()) {
+			check.error = "figure/unreadable";
+			continue;
+		}
+		if (ext !== ".svg" && !RASTER_EXT.has(ext)) {
+			check.error = "figure/unsupported";
+			continue;
+		}
+		const aspect = await readAspect(abs, stat);
+		if (aspect === null) check.error = "figure/unreadable";
+		else check.aspect = aspect;
+	}
+	return checks;
 }

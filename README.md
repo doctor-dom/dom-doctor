@@ -55,7 +55,27 @@ Save the file in `src/content/figures/` and commit it with the markdown. Optiona
 
 The build turns each referenced raster into a WebP at twice the layout width (retina), never wider than 1800px, and aims for under 200 KB. SVG is copied as SVG. The live URL is `/media/…` on the Worker. A source file over 25 MiB fails `astro build` (the Worker’s per-file asset cap). A version may hold 20,000 asset files on the Free plan and 100,000 on Paid. Requests for `/media/` do not add Worker request charges.
 
-Pen and margin typos do not fail the build. An empty `![]()` is omitted and logged. Issues are listed in `logs/notebook-syntax.log` (gitignored). A bad front-matter field, a missing picture, or a path outside `src/content/figures/` still fails `astro build`.
+Pen and margin typos do not fail `astro build`, but the pre-publish check below stops them. An empty `![]()` is omitted and logged. Issues are listed in `logs/notebook-syntax.log` (gitignored). A bad front-matter field, a missing picture, or a path outside `src/content/figures/` still fails `astro build`.
+
+### Review entries before publishing
+
+`npm run review` checks front matter, pen marks, margin notes, and figures without building the site. It includes drafts, which `npm run dev` hides.
+
+```bash
+npm run review                          # every entry
+npm run review -- --drafts              # only draft: true
+npm run review -- --changed             # only uncommitted changes
+npm run review -- path/to/entry.md      # any file, even outside the repo
+npm run review -- entry.md --collection notes
+```
+
+Other options: `--marks` lists each recognized mark and its pen, `--allow-warnings` fails only on errors, `--open` opens the mock-ups, `--no-preview` skips them, and `--help` shows everything. For JSON, run `npm run --silent review -- --json`. The exit code is 0 for a pass, 1 for problems, and 2 if the review couldn't run.
+
+Each run replaces the mock-ups in `.review/` (gitignored). Open `.review/index.html` in a browser to see how each page will look, with any problems listed above it. The files are self-contained, so you can share one on its own.
+
+**Automatic check.** `npm install` adds git hooks that run this check when you commit on `main` or `master` and when you push to either branch. They read exactly what is staged or being pushed. An error anywhere in `src/content/`, or a warning in an entry you changed, stops the commit or push. Run `npm run pre-publish` to try the same check by hand, or `npm run hooks:install` to reinstall the hooks.
+
+GitHub runs the check too. [.github/workflows/review.yml](./.github/workflows/review.yml) checks pull requests and attaches the mock-ups to the run as `entry-mockups`. The deploy workflow checks again before building.
 
 ### Add a tab
 
@@ -95,9 +115,9 @@ An entry goes live when the files under `src/content/` are on `main` and the `do
 #### Current workflow: PC ↔ GitHub ↔ Worker
 
 1. On the PC, edit markdown under `src/content/` and save pictures in `src/content/figures/`. Set `draft: true` until the entry should appear.
-2. Check it: `npm run dev`.
-3. Commit those files and push to `main`, or open a pull request and merge it.
-4. That push or merge runs [.github/workflows/deploy.yml](./.github/workflows/deploy.yml): `npm run build`, then `wrangler deploy` to the `dom-doctor` Worker (same pattern as [physiscalcs](https://physiscalcs.dev)). That upload is the webpage.
+2. Check it: `npm run review -- --changed --open`. For published entries you can also use `npm run dev`.
+3. Commit those files and push to `main`, or open a pull request and merge it. The pre-publish check runs on its own.
+4. That push or merge runs [.github/workflows/deploy.yml](./.github/workflows/deploy.yml): the pre-publish check, `npm run build`, then `wrangler deploy` to the `dom-doctor` Worker (same pattern as [physiscalcs](https://physiscalcs.dev)). That upload is the webpage.
 
 Do not also enable dashboard **Workers Builds** on this repo, or each merge would deploy twice.
 
@@ -112,7 +132,7 @@ npm run deploy
 Use this when the entry starts as a Project page and a Cloud Agent should carry it onto the site. The PC is updated from GitHub after the webpage deploy, rather than being where the edit began.
 
 1. Write the brief on a Project page in the Library: the entry text, the figures, and whether it is still `draft: true`. That page stays a note. It is not the live entry.
-2. The Cloud Agent reads the page, writes the files into `src/content/` on its checkout, and pushes a branch to GitHub with a pull request.
+2. The Cloud Agent reads the page, writes the files into `src/content/` on its checkout, runs `npm run review -- --changed`, and pushes a branch to GitHub with a pull request. The pull request's review run includes downloadable mock-ups.
 3. Merge the pull request to `main`. Actions deploys the `dom-doctor` Worker. That is the webpage update.
 4. On the PC, bring the local checkout in line with what just deployed:
 

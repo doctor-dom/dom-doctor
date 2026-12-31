@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { logNotebookSyntax } from "./notebook-log.ts";
+import { logNotebookSyntax, type NotebookIssueMeta } from "./notebook-log.ts";
 
 const FALLBACK_DEFAULT = "#1f4fd1";
 const LEGEND_PATH = path.join(process.cwd(), "src/content/legend.md");
@@ -21,8 +21,10 @@ export function parseLegendSource(raw: string): PenLegend {
 	const names = new Map<string, string>();
 	let defaultHex = FALLBACK_DEFAULT;
 
-	for (const line of raw.split(/\r?\n/)) {
-		const trimmed = line.trim();
+	const lines = raw.split(/\r?\n/);
+	for (let i = 0; i < lines.length; i += 1) {
+		const trimmed = lines[i].trim();
+		const at = { line: i + 1, column: 1 };
 		if (!trimmed || /^#\s/.test(trimmed)) continue;
 		const match = /^([A-Za-z][\w-]*)\s*:\s*(#[0-9a-fA-F]{6})\s*$/i.exec(trimmed);
 		if (!match) {
@@ -32,6 +34,7 @@ export function parseLegendSource(raw: string): PenLegend {
 					trimmed,
 					"invalid legend line",
 					"line skipped",
+					{ rule: "legend/invalid-line", ...at },
 				);
 			}
 			continue;
@@ -49,6 +52,7 @@ export function parseLegendSource(raw: string): PenLegend {
 				`${name}: ${hex}`,
 				"duplicate pen name",
 				"kept later definition",
+				{ rule: "legend/duplicate-pen", detail: name, ...at },
 			);
 		}
 		names.set(name, hex);
@@ -60,6 +64,7 @@ export function parseLegendSource(raw: string): PenLegend {
 			`default: ${defaultHex}`,
 			"invalid default pen",
 			`using ${FALLBACK_DEFAULT}`,
+			{ rule: "legend/invalid-line" },
 		);
 		defaultHex = FALLBACK_DEFAULT;
 	}
@@ -90,6 +95,7 @@ export function loadPenLegend(rawOverride?: string): PenLegend {
 			"(missing)",
 			"legend file missing",
 			`using default ${FALLBACK_DEFAULT}`,
+			{ rule: "legend/missing" },
 		);
 		cached = { defaultHex: FALLBACK_DEFAULT, names: new Map() };
 		return cached;
@@ -109,6 +115,7 @@ export type PenParseResult = {
 	text: string;
 	hex: string;
 	usedPenToken: boolean;
+	token?: string;
 };
 
 export function parsePenPrefix(
@@ -116,6 +123,7 @@ export function parsePenPrefix(
 	legend: PenLegend,
 	file: string,
 	snippet: string,
+	at?: Omit<NotebookIssueMeta, "rule">,
 ): PenParseResult {
 	const trimmed = raw.trim();
 	if (!trimmed) {
@@ -133,20 +141,21 @@ export function parsePenPrefix(
 	if (first.startsWith("#")) {
 		const hex = normalizeHex(first);
 		if (hex) {
-			return { text: rest, hex, usedPenToken: true };
+			return { text: rest, hex, usedPenToken: true, token: first };
 		}
 		logNotebookSyntax(
 			file,
 			snippet,
 			"invalid hex pen",
 			`defaulted to ${legend.defaultHex}`,
+			{ ...at, rule: "pen/invalid-hex", detail: first },
 		);
 		return { text: trimmed, hex: legend.defaultHex, usedPenToken: false };
 	}
 
 	const named = legend.names.get(first.toLowerCase());
 	if (named) {
-		return { text: rest, hex: named, usedPenToken: true };
+		return { text: rest, hex: named, usedPenToken: true, token: first };
 	}
 
 	return { text: trimmed, hex: legend.defaultHex, usedPenToken: false };

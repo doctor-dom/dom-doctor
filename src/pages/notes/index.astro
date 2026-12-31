@@ -7,6 +7,7 @@ import SubscribeForm from "../../components/SubscribeForm.astro";
 import Disclaimer from "../../components/Disclaimer.astro";
 import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import { getCollection } from "astro:content";
+import { sectionPages } from "../../lib/page-meta.ts";
 
 const notes = (await getCollection("notes", ({ data }) => !data.draft)).sort(
 	(a, b) => b.data.date.valueOf() - a.data.date.valueOf(),
@@ -17,8 +18,8 @@ const error = Astro.url.searchParams.get("error");
 ---
 
 <BaseLayout title="Journal" current="notes">
-	<h1>Journal</h1>
-	<p class="notebook-meta">Dated build logs when a formal review would be too heavy.</p>
+	<h1>{sectionPages.notes.heading}</h1>
+	<p class="notebook-meta">{sectionPages.notes.meta}</p>
 	<LandingMarkup page="notes" />
 	{subscribed ? <p class="flash">Subscription confirmed. Thank you.</p> : null}
 	{pending ? <p class="flash">Check your inbox for a confirmation link.</p> : null}

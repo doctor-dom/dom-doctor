@@ -6,6 +6,7 @@ import NotebookProse from "../../components/NotebookProse.astro";
 import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import Disclaimer from "../../components/Disclaimer.astro";
 import { getCollection, render } from "astro:content";
+import { noteMeta } from "../../lib/page-meta.ts";
 
 export async function getStaticPaths() {
 	const entries = await getCollection("notes", ({ data }) => !data.draft);
@@ -23,9 +24,7 @@ const { data } = entry;
 
 <BaseLayout title={data.title} current="notes">
 	<h1>{data.title}</h1>
-	<p class="notebook-meta">
-		{data.date.toISOString().slice(0, 10)} · {data.status} · {data.setting}
-	</p>
+	<p class="notebook-meta">{noteMeta(data)}</p>
 	<NotebookMarkup source={data.summary} file={`src/content/notes/${entry.id}.md#summary`} />
 	<NotebookProse>
 		<Content />

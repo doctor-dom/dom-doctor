@@ -1,9 +1,10 @@
 ---
 import NotebookMarkup from "./NotebookMarkup.astro";
 import NotebookProse from "./NotebookProse.astro";
+import type { LandingPage } from "../lib/page-meta.ts";
 
 interface Props {
-	page: "home" | "notes" | "projects" | "reviews" | "sandbox";
+	page: LandingPage;
 }
 
 const { page } = Astro.props;

@@ -6,6 +6,7 @@ import NotebookProse from "../../components/NotebookProse.astro";
 import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import Disclaimer from "../../components/Disclaimer.astro";
 import { getCollection, render } from "astro:content";
+import { reviewMeta } from "../../lib/page-meta.ts";
 
 export async function getStaticPaths() {
 	const entries = await getCollection("reviews", ({ data }) => !data.draft);
@@ -23,10 +24,7 @@ const { data } = entry;
 
 <BaseLayout title={`Review · ${data.tool}`} current="reviews">
 	<h1>{data.tool}</h1>
-	<p class="notebook-meta">
-		{data.category} · {data.setting} · as of {data.asOf.toISOString().slice(0, 10)} · still using:{" "}
-		{data.stillUsing}
-	</p>
+	<p class="notebook-meta">{reviewMeta(data)}</p>
 	<p>
 		<strong>Summary.</strong>{" "}
 		<NotebookMarkup source={data.summary} file={`src/content/reviews/${entry.id}.md#summary`} inline />

@@ -6,6 +6,7 @@ import LandingMarkup from "../../components/LandingMarkup.astro";
 import Disclaimer from "../../components/Disclaimer.astro";
 import NotebookMarkup from "../../components/NotebookMarkup.astro";
 import { getCollection } from "astro:content";
+import { sectionPages } from "../../lib/page-meta.ts";
 
 const reviews = (await getCollection("reviews", ({ data }) => !data.draft)).sort(
 	(a, b) => b.data.asOf.valueOf() - a.data.asOf.valueOf(),
@@ -13,8 +14,8 @@ const reviews = (await getCollection("reviews", ({ data }) => !data.draft)).sort
 ---
 
 <BaseLayout title="Reviews" current="reviews">
-	<h1>Reviews</h1>
-	<p class="notebook-meta">First-person notes on tools I actually use. Not endorsements.</p>
+	<h1>{sectionPages.reviews.heading}</h1>
+	<p class="notebook-meta">{sectionPages.reviews.meta}</p>
 	<LandingMarkup page="reviews" />
 	<ul class="entry-list">
 		{

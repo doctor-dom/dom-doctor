@@ -24,5 +24,8 @@ pnpm-debug.log*
 .wrangler/
 worker-configuration.d.ts
 
+# entry review mock-ups
+.review/
+
 # published notebook figures
 public/media/

@@ -5,6 +5,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import LandingMarkup from "../components/LandingMarkup.astro";
 import NotebookMarkup from "../components/NotebookMarkup.astro";
 import { getCollection } from "astro:content";
+import { profileMeta } from "../lib/page-meta.ts";
 import { getProfile, profileLinks } from "../lib/profile";
 
 const profile = await getProfile();
@@ -22,10 +23,7 @@ const pageTitle = titleParts.length ? titleParts.join(" · ") : "dom.doctor";
 
 <BaseLayout title={pageTitle} description={profile.data.focus || profile.data.shortBio || pageTitle} current="home">
 	<h1>{profile.data.name || "Name (fill in profile)"}</h1>
-	<p class="notebook-meta">
-		{profile.data.role || "Role"}
-		{profile.data.focus ? ` · ${profile.data.focus}` : ""}
-	</p>
+	<p class="notebook-meta">{profileMeta(profile.data)}</p>
 	<LandingMarkup page="home" />
 	{
 		profile.data.shortBio ? (
